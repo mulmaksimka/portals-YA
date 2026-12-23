@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/speech/speech_service.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'session_outcome.dart';
@@ -192,6 +194,7 @@ class SessionResultScreen extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
+              _SpeakButton(text: log.en),
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 8, vertical: 2),
@@ -210,6 +213,23 @@ class SessionResultScreen extends StatelessWidget {
           ),
         ),
     ];
+  }
+}
+
+/// Кнопка прослушивания слова (TTS).
+class _SpeakButton extends ConsumerWidget {
+  const _SpeakButton({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return IconButton(
+      icon: const Icon(Icons.record_voice_over,
+          size: 22, color: AppTheme.portalTeal),
+      tooltip: 'Послушать слово',
+      onPressed: () => ref.read(speechServiceProvider).speak(text),
+    );
   }
 }
 

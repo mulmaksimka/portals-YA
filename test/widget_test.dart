@@ -178,7 +178,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.4.0'), findsOneWidget);
+      expect(find.text('v0.5.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -257,6 +257,42 @@ void main() {
 
       expect(find.byIcon(Icons.volume_off), findsOneWidget);
       expect(fake.soundOn, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Слово можно прослушать в аркадном спринте',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Деревня новичков'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      // Открываем первую сессию: сначала доводим переход,
+      // затем ждём, пока карточка долетит до центра экрана.
+      await tester.tap(find.text('Сессия 1'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump();
+
+      // Кнопка прослушивания есть на карточке слова.
+      expect(find.byIcon(Icons.record_voice_over), findsOneWidget);
+
+      // Тап по кнопке не должен ломать игру: в тестовой среде TTS
+      // недоступен, но сервис молча проглатывает такие ошибки.
+      await tester.tap(find.byIcon(Icons.record_voice_over));
+      await tester.pump();
+      expect(find.byIcon(Icons.record_voice_over), findsOneWidget);
     },
   );
 

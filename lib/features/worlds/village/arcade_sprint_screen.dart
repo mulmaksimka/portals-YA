@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sound/sound_service.dart';
+import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/words_village.dart';
@@ -530,12 +531,18 @@ class _WordCard extends StatelessWidget {
                 ],
               ),
             ),
-          Text(
-            word.en,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                word.en,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
+              ),
+              _SpeakButton(text: word.en),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -608,6 +615,23 @@ class _AnswerChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Кнопка прослушивания слова (TTS).
+class _SpeakButton extends ConsumerWidget {
+  const _SpeakButton({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return IconButton(
+      icon: const Icon(Icons.record_voice_over,
+          size: 22, color: AppTheme.portalTeal),
+      tooltip: 'Послушать слово',
+      onPressed: () => ref.read(speechServiceProvider).speak(text),
     );
   }
 }
