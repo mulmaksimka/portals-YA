@@ -9,7 +9,7 @@ import 'package:portals/app.dart';
 void main() {
   setUpAll(() async {
     // В тестах Hive работает с временной папкой.
-    Hive.init(Directory.systemTemp.createTempSync('portals_test'));
+    Hive.init(Directory.systemTemp.createTempSync('portals_test').path);
     await Hive.openBox('profile');
   });
 
