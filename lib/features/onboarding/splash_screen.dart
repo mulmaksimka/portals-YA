@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,20 +18,32 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      final bool done = ref.read(profileStoreProvider).placementDone;
+    _timer = Timer(const Duration(seconds: 2), _goToNextScreen);
+  }
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (BuildContext context) =>
-              done ? const WorldMapScreen() : const OnboardingIntroScreen(),
-        ),
-      );
-    });
+  @override
+  void dispose() {
+    // Отменяем таймер при уходе с экрана: без этого в тестах висят
+    // «незавершённые таймеры», а в приложении — лишние будильники.
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _goToNextScreen() {
+    if (!mounted) return;
+    final bool done = ref.read(profileStoreProvider).placementDone;
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            done ? const WorldMapScreen() : const OnboardingIntroScreen(),
+      ),
+    );
   }
 
   @override
