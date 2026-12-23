@@ -24,6 +24,32 @@ class ProfileStore {
 
   Future<void> setSoundOn(bool value) => _box.put('soundOn', value);
 
+  /// Диалоговый квест уровня уже пройден?
+  bool isDialogDone(int level) =>
+      (_box.get('dialogDone', defaultValue: <int>[]) as List)
+          .cast<int>()
+          .contains(level);
+
+  Future<void> markDialogDone(int level) async {
+    final List<int> done =
+        (_box.get('dialogDone', defaultValue: <int>[]) as List).cast<int>();
+    if (!done.contains(level)) {
+      await _box.put('dialogDone', <int>[...done, level]);
+    }
+  }
+
+  /// Награда за первый полный диалог уровня. Повтор — без награды.
+  Future<void> awardDialog(
+    int level, {
+    required int coins,
+    required int xp,
+  }) async {
+    if (isDialogDone(level)) return;
+    await _box.put('coins', this.coins + coins);
+    await _box.put('xp', this.xp + xp);
+    await markDialogDone(level);
+  }
+
   /// Легендарные слова из сундуков — на английском.
   List<String> get legendaryWords =>
       (_box.get('legendary', defaultValue: <String>[]) as List).cast<String>();

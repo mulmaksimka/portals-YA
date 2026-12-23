@@ -17,7 +17,15 @@ import 'package:portals/core/storage/profile_store.dart';
 /// зависал до таймаута. Подменяем провайдер — и тесты становятся
 /// быстрыми и предсказуемыми.
 class FakeProfileStore implements ProfileStore {
-  FakeProfileStore({this.placementDone = false, this.level = 'A1'});
+  FakeProfileStore({
+    this.placementDone = false,
+    this.level = 'A1',
+    int sessionsDoneLevel1 = 0,
+  }) {
+    if (sessionsDoneLevel1 > 0) {
+      _done[1] = sessionsDoneLevel1;
+    }
+  }
 
   @override
   bool placementDone;
@@ -37,6 +45,30 @@ class FakeProfileStore implements ProfileStore {
   @override
   Future<void> setSoundOn(bool value) async {
     soundOn = value;
+  }
+
+  final List<int> _dialogsDone = <int>[];
+
+  @override
+  bool isDialogDone(int level) => _dialogsDone.contains(level);
+
+  @override
+  Future<void> markDialogDone(int level) async {
+    if (!_dialogsDone.contains(level)) {
+      _dialogsDone.add(level);
+    }
+  }
+
+  @override
+  Future<void> awardDialog(
+    int level, {
+    required int coins,
+    required int xp,
+  }) async {
+    if (isDialogDone(level)) return;
+    this.coins += coins;
+    this.xp += xp;
+    await markDialogDone(level);
   }
 
   @override
@@ -161,6 +193,14 @@ void main() {
     expect(store.bestScoreFor(1, 4), 220);
     expect(store.coins, 175);
     expect(store.legendaryWords.length, 1);
+
+    // Диалоговый квест: награда только за первый полный разговор.
+    expect(store.isDialogDone(1), isFalse);
+    await store.awardDialog(1, coins: 30, xp: 20);
+    expect(store.isDialogDone(1), isTrue);
+    expect(store.coins, 205);
+    await store.awardDialog(1, coins: 30, xp: 20);
+    expect(store.coins, 205);
   });
 
   testWidgets(
@@ -178,7 +218,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.5.0'), findsOneWidget);
+      expect(find.text('v0.6.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -293,6 +333,79 @@ void main() {
       await tester.tap(find.byIcon(Icons.record_voice_over));
       await tester.pump();
       expect(find.byIcon(Icons.record_voice_over), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Диалоговый квест можно пройти и получить награду',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(
+        placementDone: true,
+        sessionsDoneLevel1: 1,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Деревня новичков'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      await tester.tap(find.text('Диалог: Рынок'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      // Шаг 1: NPC говорит по-английски.
+      expect(find.textContaining('bread, water and milk'), findsOneWidget);
+
+      // Ошибка не наказывается: подсказка предлагает попробовать снова.
+      await tester.tap(find.text('My cat is big.'));
+      await tester.pump();
+      expect(find.textContaining('другого ответа'), findsOneWidget);
+
+      // Шаг 1: верная реплика.
+      await tester.tap(find.text('I want bread, please.'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Ten coins, please'), findsOneWidget);
+
+      await tester.tap(find.text('Here is the money. Thank you!'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Do you want milk too'), findsOneWidget);
+
+      // История длинная — докручиваем список к вариантам ответа.
+      await tester.dragUntilVisible(
+        find.text('Yes, milk and water, please.'),
+        find.byKey(const ValueKey<String>('dialogList')),
+        const Offset(0, -120),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Yes, milk and water, please.'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Good shopping! See you!'), findsOneWidget);
+
+      await tester.dragUntilVisible(
+        find.text('Bye! See you!'),
+        find.byKey(const ValueKey<String>('dialogList')),
+        const Offset(0, -120),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Bye! See you!'));
+      await tester.pump();
+      await tester.pump();
+
+      // Награда за первый полный разговор.
+      expect(find.text('Разговор состоялся!'), findsOneWidget);
+      expect(fake.isDialogDone(1), isTrue);
+      expect(fake.coins, 30);
     },
   );
 

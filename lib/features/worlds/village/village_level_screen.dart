@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/dialogs_village.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
+import 'dialog_quest_screen.dart';
 
 /// Карта уровня Деревни новичков.
 ///
@@ -55,6 +57,22 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
       ),
     );
     // Результат мог изменить прогресс — обновляем карту.
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  VillageDialogQuest _dialogQuest(int level) =>
+      villageDialogs.firstWhere((VillageDialogQuest q) => q.level == level);
+
+  Future<void> _openDialog() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            DialogQuestScreen(quest: _dialogQuest(_level)),
+      ),
+    );
+    // Прогресс мог измениться — обновляем карту уровня.
     if (mounted) {
       setState(() {});
     }
@@ -164,6 +182,22 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                     onTap: sessionsDone >= 3
                         ? () => _openSession(4, true)
                         : null,
+                  ),
+                  _NodeCard(
+                    icon: store.isDialogDone(_level)
+                        ? Icons.check_circle
+                        : (sessionsDone >= 1
+                            ? Icons.record_voice_over
+                            : Icons.lock_outline),
+                    title: 'Диалог: ${_dialogQuest(_level).scene}',
+                    subtitle: sessionsDone >= 1
+                        ? (store.isDialogDone(_level)
+                            ? 'Повторить разговор (без награды)'
+                            : 'Выбери верные реплики · +${_dialogQuest(_level).coins} монет')
+                        : 'Откроется после первой сессии',
+                    done: store.isDialogDone(_level),
+                    locked: sessionsDone < 1,
+                    onTap: sessionsDone >= 1 ? _openDialog : null,
                   ),
                   if (stars >= 1)
                     Padding(
