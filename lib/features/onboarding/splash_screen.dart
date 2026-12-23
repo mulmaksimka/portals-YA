@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/version.dart';
 import '../worlds/world_map_screen.dart';
 import 'onboarding_intro_screen.dart';
 
@@ -92,6 +93,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     .textTheme
                     .bodyMedium
                     ?.copyWith(color: Colors.white70),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'v$appVersion',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Colors.white38),
               ),
             ],
           ),

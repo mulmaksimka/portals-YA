@@ -38,5 +38,8 @@ jobs:
       - name: Сохранить APK как файл для скачивания
         uses: actions/upload-artifact@v4
         with:
-          name: portals-apk
+          # Имя артефакта содержит версию — так на странице сборки
+          # всегда видно, какой APK какой версии, и нельзя случайно
+          # скачать старый файл под тем же именем.
+          name: portals-apk-v0.3.1
           path: build/app/outputs/flutter-apk/app-release.apk

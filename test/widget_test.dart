@@ -168,6 +168,8 @@ void main() {
       );
 
       expect(find.text('Portals'), findsOneWidget);
+      // Версия показывается на заставке — сразу видно, какая сборка стоит.
+      expect(find.text('v0.3.1'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
