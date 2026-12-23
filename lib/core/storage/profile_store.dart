@@ -19,6 +19,11 @@ class ProfileStore {
 
   int get xp => _box.get('xp', defaultValue: 0) as int;
 
+  /// Звук включён? Настройка игрока, по умолчанию — включён.
+  bool get soundOn => _box.get('soundOn', defaultValue: true) == true;
+
+  Future<void> setSoundOn(bool value) => _box.put('soundOn', value);
+
   /// Легендарные слова из сундуков — на английском.
   List<String> get legendaryWords =>
       (_box.get('legendary', defaultValue: <String>[]) as List).cast<String>();

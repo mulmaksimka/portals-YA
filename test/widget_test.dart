@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -29,6 +30,14 @@ class FakeProfileStore implements ProfileStore {
 
   @override
   int xp = 0;
+
+  @override
+  bool soundOn = true;
+
+  @override
+  Future<void> setSoundOn(bool value) async {
+    soundOn = value;
+  }
 
   @override
   List<String> legendaryWords = <String>[];
@@ -169,7 +178,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.3.1'), findsOneWidget);
+      expect(find.text('v0.4.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -223,6 +232,31 @@ void main() {
       expect(find.text('Финальный чек'), findsOneWidget);
       // Заголовок «Уровень 1» + чип выбора уровня.
       expect(find.text('Уровень 1'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'Кнопка звука на карте переключается и сохраняет настройку',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Порталы'), findsOneWidget);
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+      expect(fake.soundOn, isFalse);
     },
   );
 

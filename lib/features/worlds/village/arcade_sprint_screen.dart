@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/sound/sound_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/words_village.dart';
@@ -192,8 +193,10 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       setState(() => _answered = true);
 
       if (round.word.rare && !_legendaryFound.contains(round.word.en)) {
+        ref.read(soundServiceProvider).play(SoundEffect.chest);
         _openChest(round.word);
       } else {
+        ref.read(soundServiceProvider).play(SoundEffect.correct);
         _scheduleAdvance();
       }
     } else {
@@ -208,6 +211,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         _answered = true;
         _chosenIndex = index;
       });
+      ref.read(soundServiceProvider).play(SoundEffect.wrong);
       _scheduleAdvance();
     }
   }
@@ -227,6 +231,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       _answered = true;
       _chosenIndex = -1;
     });
+    ref.read(soundServiceProvider).play(SoundEffect.wrong);
     _scheduleAdvance();
   }
 
@@ -295,6 +300,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   }
 
   Future<void> _finish() async {
+    ref.read(soundServiceProvider).play(SoundEffect.win);
     final ProfileStore store = ref.read(profileStoreProvider);
     final int sessionKey = widget.isCheck ? 4 : widget.session;
     final int previousBest = store.bestScoreFor(widget.level, sessionKey);
