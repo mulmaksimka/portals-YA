@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,35 @@ class FakeProfileStore implements ProfileStore {
   String level;
 
   @override
+  int coins = 0;
+
+  @override
+  int xp = 0;
+
+  @override
+  List<String> legendaryWords = <String>[];
+
+  final Map<int, int> _stars = <int, int>{};
+  final Map<int, int> _done = <int, int>{};
+  final Map<String, int> _best = <String, int>{};
+
+  @override
+  int sessionsDoneFor(int level) => _done[level] ?? 0;
+
+  @override
+  int starsFor(int level) => _stars[level] ?? 0;
+
+  @override
+  int bestScoreFor(int level, int session) => _best['$level:$session'] ?? 0;
+
+  @override
+  Future<void> markSessionDone(int level, int session) async {
+    if (session > sessionsDoneFor(level)) {
+      _done[level] = session;
+    }
+  }
+
+  @override
   Future<void> savePlacement(String newLevel) async {
     placementDone = true;
     level = newLevel;
@@ -32,6 +62,33 @@ class FakeProfileStore implements ProfileStore {
   @override
   Future<void> resetPlacement() async {
     placementDone = false;
+  }
+
+  @override
+  Future<void> saveLevelResult({
+    required int level,
+    required int session,
+    required int score,
+    required int earnedCoins,
+    required int earnedXp,
+    required bool isCheck,
+    required int stars,
+    required String? legendaryWord,
+  }) async {
+    coins += earnedCoins;
+    xp += earnedXp;
+    if (isCheck) {
+      _stars[level] = max(starsFor(level), stars);
+    } else {
+      await markSessionDone(level, session);
+    }
+    final String bestKey = '$level:$session';
+    if (score > bestScoreFor(level, session)) {
+      _best[bestKey] = score;
+    }
+    if (legendaryWord != null && !legendaryWords.contains(legendaryWord)) {
+      legendaryWords = List.of(legendaryWords)..add(legendaryWord);
+    }
   }
 }
 
@@ -55,6 +112,46 @@ void main() {
 
     await store.resetPlacement();
     expect(store.placementDone, isFalse);
+  });
+
+  test('ProfileStore хранит прогресс уровней, монеты и звёзды', () async {
+    final store = ProfileStore(Hive.box('profile'));
+
+    await store.markSessionDone(1, 1);
+    expect(store.sessionsDoneFor(1), 1);
+
+    await store.saveLevelResult(
+      level: 1,
+      session: 4,
+      score: 220,
+      earnedCoins: 130,
+      earnedXp: 73,
+      isCheck: true,
+      stars: 2,
+      legendaryWord: 'lantern',
+    );
+
+    expect(store.coins, 130);
+    expect(store.xp, 73);
+    expect(store.starsFor(1), 2);
+    expect(store.bestScoreFor(1, 4), 220);
+    expect(store.legendaryWords, contains('lantern'));
+
+    // Второй чек с меньшим результатом не ухудшает звёзды и рекорд.
+    await store.saveLevelResult(
+      level: 1,
+      session: 4,
+      score: 90,
+      earnedCoins: 45,
+      earnedXp: 30,
+      isCheck: true,
+      stars: 1,
+      legendaryWord: 'lantern',
+    );
+    expect(store.starsFor(1), 2);
+    expect(store.bestScoreFor(1, 4), 220);
+    expect(store.coins, 175);
+    expect(store.legendaryWords.length, 1);
   });
 
   testWidgets(
@@ -93,6 +190,32 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Хранитель порталов'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Карта миров открывает Деревню новичков',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            profileStoreProvider
+                .overrideWithValue(FakeProfileStore(placementDone: true)),
+          ],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Деревня новичков'));
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.text('Сессия 1'), findsOneWidget);
+      expect(find.text('Финальный чек'), findsOneWidget);
+      // Заголовок «Уровень 1» + чип выбора уровня.
+      expect(find.text('Уровень 1'), findsNWidgets(2));
     },
   );
 }

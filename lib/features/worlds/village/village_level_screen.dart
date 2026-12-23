@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/storage/profile_store.dart';
+import '../../../core/theme/app_theme.dart';
+import '../world_info.dart';
+import 'arcade_sprint_screen.dart';
+
+/// Карта уровня Деревни новичков.
+///
+/// Уровень = 3 сессии + финальный чек. Сессии открываются по очереди,
+/// чек — после всех трёх. Звёзды уровня выдаются за чек:
+/// 1 — прошёл, 2 — точность 70%+, 3 — точность 90%+ и серия 10.
+class VillageLevelScreen extends ConsumerStatefulWidget {
+  const VillageLevelScreen({super.key, required this.world});
+
+  final WorldInfo world;
+
+  @override
+  ConsumerState<VillageLevelScreen> createState() =>
+      _VillageLevelScreenState();
+}
+
+class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
+  int _level = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    final ProfileStore store = ref.read(profileStoreProvider);
+    int chosen = 1;
+    for (int i = 1; i <= 3; i++) {
+      final bool unlocked = _isLevelUnlocked(store, i);
+      if (unlocked && store.starsFor(i) == 0) {
+        chosen = i;
+        break;
+      }
+      chosen = i;
+    }
+    _level = chosen;
+  }
+
+  bool _isLevelUnlocked(ProfileStore store, int level) =>
+      level == 1 || store.starsFor(level - 1) >= 1;
+
+  Future<void> _openSession(int session, bool isCheck) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ArcadeSprintScreen(
+          world: widget.world,
+          level: _level,
+          session: session,
+          isCheck: isCheck,
+        ),
+      ),
+    );
+    // Результат мог изменить прогресс — обновляем карту.
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileStore store = ref.watch(profileStoreProvider);
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    final int sessionsDone = store.sessionsDoneFor(_level);
+    final int stars = store.starsFor(_level);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '${widget.world.title} · ${widget.world.cefrLabel}',
+          style: textTheme.titleMedium,
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  Text('Уровень $_level', style: textTheme.titleLarge),
+                  const Spacer(),
+                  for (int i = 1; i <= 3; i++)
+                    Icon(
+                      i <= stars ? Icons.star : Icons.star_border,
+                      color: Colors.amberAccent,
+                      size: 24,
+                    ),
+                ],
+              ),
+            ),
+            // Выбор уровня: линейное открытие.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (int i = 1; i <= 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          _isLevelUnlocked(store, i)
+                              ? 'Уровень $i'
+                              : 'Уровень $i 🔒',
+                        ),
+                        selected: _level == i,
+                        onSelected: (bool selected) {
+                          if (_isLevelUnlocked(store, i)) {
+                            setState(() => _level = i);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                    'Сначала пройди предыдущий уровень: нужен финальный чек.'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (int session = 1; session <= 3; session++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _NodeCard(
+                        icon: sessionsDone >= session
+                            ? Icons.check_circle
+                            : (sessionsDone == session - 1
+                                ? Icons.play_circle_fill
+                                : Icons.lock_outline),
+                        title: 'Сессия $session',
+                        subtitle: '5 новых слов · ~5 минут',
+                        done: sessionsDone >= session,
+                        locked: sessionsDone < session - 1,
+                        onTap: sessionsDone >= session - 1
+                            ? () => _openSession(session, false)
+                            : null,
+                      ),
+                    ),
+                  _NodeCard(
+                    icon: stars >= 1
+                        ? Icons.emoji_events
+                        : (sessionsDone >= 3
+                            ? Icons.local_fire_department
+                            : Icons.lock_outline),
+                    title: 'Финальный чек',
+                    subtitle: sessionsDone >= 3
+                        ? 'Мини-босс: 10 слов · сложнее и быстрее'
+                        : 'Откроется после трёх сессий',
+                    done: stars >= 1,
+                    locked: sessionsDone < 3,
+                    onTap: sessionsDone >= 3
+                        ? () => _openSession(4, true)
+                        : null,
+                  ),
+                  if (stars >= 1)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Center(
+                        child: Text(
+                          'Уровень $_level пройден — портал пульсирует сильнее!',
+                          style: textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.portalTeal),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NodeCard extends StatelessWidget {
+  const _NodeCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.done,
+    required this.locked,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool done;
+  final bool locked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = done
+        ? AppTheme.portalTeal
+        : (locked ? Colors.white38 : AppTheme.portalPurple);
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icon, color: accent, size: 32),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: locked ? Colors.white54 : Colors.white,
+                          ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              if (!locked && !done)
+                Icon(Icons.chevron_right, color: accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

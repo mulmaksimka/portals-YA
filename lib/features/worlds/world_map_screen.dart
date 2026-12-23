@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../onboarding/placement/placement_test_screen.dart';
+import 'village/village_level_screen.dart';
 import 'world_info.dart';
 
 /// Главный экран — карта порталов.
@@ -186,14 +187,29 @@ class _WorldCardState extends State<_WorldCard>
   }
 
   void _onTap(BuildContext context) {
-    final SnackBar snackBar = widget.world.isLocked
-        ? const SnackBar(
-            content: Text('Этот мир ещё строится. Открывайте его позже!'),
-          )
-        : const SnackBar(
-            content: Text('Уровни Деревни новичков появятся на следующем шаге'),
-          );
+    if (widget.world.isLocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Этот мир ещё строится. Открывайте его позже!'),
+        ),
+      );
+      return;
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(snackBar);
+    // Пока открыт только мир Деревни новичков — остальные
+    // на следующих шагах.
+    if (widget.world.id == 'village') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (BuildContext context) =>
+              VillageLevelScreen(world: widget.world),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Этот мир ещё строится. Открывайте его позже!')),
+    );
   }
 }

@@ -1,0 +1,607 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/storage/profile_store.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../data/words_village.dart';
+import '../world_info.dart';
+import 'session_outcome.dart';
+import 'session_result_screen.dart';
+
+/// «Аркадный спринт» — первая механика игры.
+///
+/// Слово-карточка летит по экрану справа налево: пока оно в пути,
+/// нужно успеть выбрать правильный перевод. Чем быстрее ответ — тем
+/// больше бонус. Серия верных ответов включает множитель очков,
+/// а верный ответ на редкое слово открывает сундук.
+class ArcadeSprintScreen extends ConsumerStatefulWidget {
+  const ArcadeSprintScreen({
+    super.key,
+    required this.world,
+    required this.level,
+    required this.session,
+    required this.isCheck,
+  });
+
+  final WorldInfo world;
+
+  /// Номер уровня Деревни: 1..3.
+  final int level;
+
+  /// Номер сессии: 1..3. Для чека игнорируется.
+  final int session;
+
+  /// True — это финальный чек (мини-босс) уровня.
+  final bool isCheck;
+
+  @override
+  ConsumerState<ArcadeSprintScreen> createState() =>
+      _ArcadeSprintScreenState();
+}
+
+/// Один раунд: слово + четыре варианта перевода.
+class _Round {
+  const _Round({
+    required this.word,
+    required this.isNew,
+    required this.options,
+    required this.correctIndex,
+  });
+
+  final SprintWord word;
+  final bool isNew;
+  final List<String> options;
+  final int correctIndex;
+}
+
+class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
+  static const int _reviewRounds = 3;
+
+  /// Время полёта слова: обычная сессия — 6 с, чек — 5 с.
+  static const int _flightMsSession = 6000;
+  static const int _flightMsCheck = 5000;
+
+  late final List<_Round> _rounds;
+  late final int _flightMs;
+
+  int _roundIndex = 0;
+  int _score = 0;
+  int _combo = 0;
+  int _bestCombo = 0;
+  int _correctCount = 0;
+  int _chestCoins = 0;
+
+  bool _answered = false;
+  int _chosenIndex = -1;
+
+  /// Доля пройденного времени полёта карточки: 0 — только вылетела,
+  /// 1 — почти дошла до края. Обновляется из анимации без setState.
+  double _timeFraction = 0.0;
+
+  Timer? _advanceTimer;
+  final List<RoundLog> _logs = <RoundLog>[];
+  final List<String> _legendaryFound = <String>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final VillageLevelWords data = villageLevels[widget.level - 1];
+    if (widget.isCheck) {
+      _rounds = <_Round>[
+        for (final SprintWord word in data.checkWords)
+          _buildRound(word, isNew: false, pool: data.allWords),
+      ];
+      _flightMs = _flightMsCheck;
+    } else {
+      final List<SprintWord> newWords = data.sessions[widget.session - 1];
+
+      // Пул повторений: все сессии предыдущих уровней мира
+      // и уже пройденные сессии текущего уровня.
+      final List<SprintWord> repeatPool = <SprintWord>[];
+      for (int l = 1; l < widget.level; l++) {
+        for (final List<SprintWord> s in villageLevels[l - 1].sessions) {
+          repeatPool.addAll(s);
+        }
+      }
+      for (int s = 1; s < widget.session; s++) {
+        repeatPool.addAll(data.sessions[s - 1]);
+      }
+
+      final Random rnd = Random();
+      final List<SprintWord> repeats;
+      if (repeatPool.length < _reviewRounds) {
+        // Повторов пока нет — закрепляем новые слова.
+        repeats = newWords;
+      } else {
+        repeats = List.of(repeatPool)..shuffle(rnd);
+      }
+
+      final List<SprintWord> roundWords = <SprintWord>[
+        ...newWords,
+        for (int i = 0; i < _reviewRounds; i++) repeats[i % repeats.length],
+      ];
+
+      _rounds = <_Round>[
+        for (int i = 0; i < roundWords.length; i++)
+          _buildRound(
+            roundWords[i],
+            isNew: i < newWords.length,
+            pool: data.allWords,
+          ),
+      ];
+      _flightMs = _flightMsSession;
+    }
+  }
+
+  _Round _buildRound(
+    SprintWord word, {
+    required bool isNew,
+    required List<SprintWord> pool,
+  }) {
+    final Random rnd = Random();
+    final List<String> options = <String>[word.ru];
+    while (options.length < 4) {
+      final SprintWord other = pool[rnd.nextInt(pool.length)];
+      if (!options.contains(other.ru)) {
+        options.add(other.ru);
+      }
+    }
+    options.shuffle(rnd);
+    return _Round(
+      word: word,
+      isNew: isNew,
+      options: options,
+      correctIndex: options.indexOf(word.ru),
+    );
+  }
+
+  @override
+  void dispose() {
+    _advanceTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _isFinished => _roundIndex >= _rounds.length;
+
+  int get _multiplier => _combo >= 10 ? 3 : (_combo >= 5 ? 2 : 1);
+
+  // ---------- Игровая логика ----------
+
+  void _onSelect(int index) {
+    if (_answered || _isFinished) return;
+
+    final _Round round = _rounds[_roundIndex];
+    final bool isCorrect = index == round.correctIndex;
+
+    if (isCorrect) {
+      // Бонус за скорость: чем раньше ответ, тем он больше (до 10 очков).
+      final int speedBonus = (10 * (1 - _timeFraction)).round();
+      _combo += 1;
+      _bestCombo = max(_bestCombo, _combo);
+      _correctCount += 1;
+      _score += (10 + speedBonus) * _multiplier;
+      _logs.add(RoundLog(
+        en: round.word.en,
+        ru: round.word.ru,
+        isNew: round.isNew,
+        correct: true,
+      ));
+      setState(() => _answered = true);
+
+      if (round.word.rare && !_legendaryFound.contains(round.word.en)) {
+        _openChest(round.word);
+      } else {
+        _scheduleAdvance();
+      }
+    } else {
+      _combo = 0;
+      _logs.add(RoundLog(
+        en: round.word.en,
+        ru: round.word.ru,
+        isNew: round.isNew,
+        correct: false,
+      ));
+      setState(() {
+        _answered = true;
+        _chosenIndex = index;
+      });
+      _scheduleAdvance();
+    }
+  }
+
+  void _onTimeUp() {
+    if (_answered || _isFinished) return;
+    final _Round round = _rounds[_roundIndex];
+
+    _combo = 0;
+    _logs.add(RoundLog(
+      en: round.word.en,
+      ru: round.word.ru,
+      isNew: round.isNew,
+      correct: false,
+    ));
+    setState(() {
+      _answered = true;
+      _chosenIndex = -1;
+    });
+    _scheduleAdvance();
+  }
+
+  void _openChest(SprintWord word) {
+    _advanceTimer?.cancel();
+    setState(() {
+      _chestCoins += 50;
+      _legendaryFound.add(word.en);
+    });
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppTheme.surface,
+          title: const Row(
+            children: [
+              Icon(Icons.inventory_2, color: AppTheme.portalTeal),
+              SizedBox(width: 10),
+              Text('Сундук открыт!'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('+50 монет'),
+              const SizedBox(height: 8),
+              Text(
+                'Легендарное слово: ${word.en} — ${word.ru}',
+                style: const TextStyle(
+                  color: AppTheme.portalTeal,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Отлично!'),
+            ),
+          ],
+        );
+      },
+    ).then((_) {
+      if (!mounted) return;
+      _scheduleAdvance();
+    });
+  }
+
+  void _scheduleAdvance() {
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 1100), () {
+      if (!mounted) return;
+      setState(() {
+        _roundIndex += 1;
+        _answered = false;
+        _chosenIndex = -1;
+      });
+      if (_isFinished) {
+        _finish();
+      }
+    });
+  }
+
+  Future<void> _finish() async {
+    final ProfileStore store = ref.read(profileStoreProvider);
+    final int sessionKey = widget.isCheck ? 4 : widget.session;
+    final int previousBest = store.bestScoreFor(widget.level, sessionKey);
+
+    final int earnedCoins = _score ~/ 2 + _chestCoins;
+    final int earnedXp = _score ~/ 3;
+
+    int? stars;
+    if (widget.isCheck) {
+      final double accuracy = _correctCount / _rounds.length;
+      if (accuracy >= 0.6) {
+        stars = 1;
+        if (accuracy >= 0.7) stars = 2;
+        if (accuracy >= 0.9 && _bestCombo >= 10) stars = 3;
+      }
+    }
+
+    await store.saveLevelResult(
+      level: widget.level,
+      session: sessionKey,
+      score: _score,
+      earnedCoins: earnedCoins,
+      earnedXp: earnedXp,
+      isCheck: widget.isCheck,
+      stars: stars ?? 0,
+      legendaryWord:
+          _legendaryFound.isEmpty ? null : _legendaryFound.first,
+    );
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => SessionResultScreen(
+          world: widget.world,
+          outcome: SessionOutcome(
+            level: widget.level,
+            session: sessionKey,
+            isCheck: widget.isCheck,
+            score: _score,
+            previousBest: previousBest,
+            correctCount: _correctCount,
+            totalCount: _rounds.length,
+            bestCombo: _bestCombo,
+            coins: earnedCoins,
+            xp: earnedXp,
+            stars: stars,
+            rounds: List.of(_logs),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------- Отрисовка ----------
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isFinished) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final _Round round = _rounds[_roundIndex];
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.isCheck ? 'Финальный чек' : 'Аркадный спринт',
+          style: textTheme.titleMedium,
+        ),
+        centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Text(
+                'Раунд ${_roundIndex + 1} из ${_rounds.length}',
+                style: textTheme.bodySmall,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.monetization_on,
+                    color: Colors.amberAccent,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$_score',
+                    style: textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  if (_multiplier > 1)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.portalPurple.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Серия ×$_multiplier',
+                        style: textTheme.labelMedium
+                            ?.copyWith(color: AppTheme.portalTeal),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: !_answered
+                    ? TweenAnimationBuilder<double>(
+                        key: ValueKey<int>(_roundIndex),
+                        tween: Tween<double>(begin: 1, end: -1),
+                        duration: Duration(milliseconds: _flightMs),
+                        curve: Curves.linear,
+                        onEnd: _onTimeUp,
+                        builder: (BuildContext context, double value, _) {
+                          // Обновляем прогресс без setState: анимация
+                          // сама перерисовывает только этот фрагмент.
+                          _timeFraction = (1 - value) / 2;
+                          return Align(
+                            alignment: Alignment(value, 0),
+                            child: _WordCard(word: round.word),
+                          );
+                        },
+                      )
+                    : _WordCard(
+                        word: round.word,
+                        answeredCorrectly: _chosenIndex == round.correctIndex,
+                      ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 3.2,
+                children: [
+                  for (int i = 0; i < round.options.length; i++)
+                    _AnswerChip(
+                      label: round.options[i],
+                      state: !_answered
+                          ? _ChipState.idle
+                          : (i == round.correctIndex
+                              ? _ChipState.correct
+                              : (i == _chosenIndex
+                                  ? _ChipState.wrong
+                                  : _ChipState.faded)),
+                      onTap: () => _onSelect(i),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _ChipState { idle, correct, wrong, faded }
+
+class _WordCard extends StatelessWidget {
+  const _WordCard({required this.word, this.answeredCorrectly});
+
+  final SprintWord word;
+
+  /// null — карточка ещё летит; иначе показываем итог раунда.
+  final bool? answeredCorrectly;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color glowColor;
+    if (answeredCorrectly == null) {
+      glowColor = AppTheme.portalPurple;
+    } else if (answeredCorrectly == true) {
+      glowColor = Colors.greenAccent;
+    } else {
+      glowColor = Colors.redAccent;
+    }
+
+    return Container(
+      width: 280,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: glowColor, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: glowColor.withValues(alpha: 0.35),
+            blurRadius: 24,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (word.rare)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.auto_awesome,
+                      color: Colors.amberAccent, size: 18),
+                  SizedBox(width: 6),
+                  Text('Редкое слово!'),
+                ],
+              ),
+            ),
+          Text(
+            word.en,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            answeredCorrectly == null ? 'Успей выбрать перевод!' : '',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnswerChip extends StatelessWidget {
+  const _AnswerChip({
+    required this.label,
+    required this.state,
+    required this.onTap,
+  });
+
+  final String label;
+  final _ChipState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fill;
+    final Color border;
+    final Color textColor;
+
+    switch (state) {
+      case _ChipState.idle:
+        fill = AppTheme.surface;
+        border = AppTheme.portalPurple.withValues(alpha: 0.6);
+        textColor = Colors.white;
+        break;
+      case _ChipState.correct:
+        fill = Colors.green.withValues(alpha: 0.35);
+        border = Colors.greenAccent;
+        textColor = Colors.white;
+        break;
+      case _ChipState.wrong:
+        fill = Colors.red.withValues(alpha: 0.35);
+        border = Colors.redAccent;
+        textColor = Colors.white;
+        break;
+      case _ChipState.faded:
+        fill = AppTheme.surface.withValues(alpha: 0.4);
+        border = Colors.white24;
+        textColor = Colors.white54;
+        break;
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: border, width: 2),
+      ),
+      child: InkWell(
+        onTap: state == _ChipState.idle ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(fontWeight: FontWeight.w600, color: textColor),
+          ),
+        ),
+      ),
+    );
+  }
+}
