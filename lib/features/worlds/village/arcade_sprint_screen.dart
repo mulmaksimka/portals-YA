@@ -92,18 +92,15 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   @override
   void initState() {
     super.initState();
-    // Если голосового движка в телефоне нет — предупреждаем один раз,
-    // а не молчим: игрок должен понять, почему кнопки не звучат.
+    // Диагностика голоса: если чего-то не хватает на телефоне,
+    // объясняем это понятно, а не молчим.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!ref.read(profileStoreProvider).voiceOn) return;
-      final bool available =
-          await ref.read(speechServiceProvider).isAvailable();
-      if (available || !mounted) return;
+      final String? problem =
+          await ref.read(speechServiceProvider).diagnose();
+      if (problem == null || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Голосовой движок не найден: установи Google TTS (Настройки → Синтез речи).'),
-        ),
+        SnackBar(content: Text(problem)),
       );
     });
 
@@ -729,14 +726,11 @@ class _VoiceToggleState extends ConsumerState<_VoiceToggle> {
     setState(() => _on = newValue);
     await ref.read(profileStoreProvider).setVoiceOn(newValue);
     if (newValue) {
-      final bool available =
-          await ref.read(speechServiceProvider).isAvailable();
-      if (!available && mounted) {
+      final String? problem =
+          await ref.read(speechServiceProvider).diagnose();
+      if (problem != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'Голосовой движок не найден: установи Google TTS (Настройки → Синтез речи).'),
-          ),
+          SnackBar(content: Text(problem)),
         );
       }
     }

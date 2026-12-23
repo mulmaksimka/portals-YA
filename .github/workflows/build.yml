@@ -27,6 +27,23 @@ jobs:
       - name: Сгенерировать папку android (первый запуск)
         run: flutter create . --platforms android --org com.portalsgame --project-name portals
 
+      # Разрешение на интернет: словарь (транскрипция и аудио) ходит в сеть.
+      # flutter_tts работает офлайн и разрешений не требует.
+      - name: Добавить разрешение INTERNET в манифест
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          t = p.read_text(encoding='utf-8')
+          had = 'android.permission.INTERNET' in t
+          if not had:
+              t = re.sub(r'(<manifest[^>]*>)',
+                         r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>',
+                         t, count=1)
+              p.write_text(t, encoding='utf-8')
+          print('INTERNET permission:', 'уже был' if had else 'добавлен')
+          PY
+
       - name: Скачать зависимости
         run: flutter pub get
 
@@ -45,7 +62,7 @@ jobs:
           # Имя артефакта содержит версию — так на странице сборки
           # всегда видно, какой APK какой версии, и нельзя случайно
           # скачать старый файл под тем же именем.
-          name: portals-apk-v0.8.0
+          name: portals-apk-v0.8.1
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Опубликовать APK в релизах GitHub
