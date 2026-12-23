@@ -1,0 +1,2 @@
+# Правила качества кода (стандартный набор Flutter).
+include: package:flutter_lints/flutter.yaml
