@@ -152,7 +152,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
               Row(
                 children: [
                   Text(
-                    'Вопрос $_asked из $totalQuestions',
+                    'Вопрос ${_asked + 1} из $totalQuestions',
                     style: textTheme.titleMedium?.copyWith(color: Colors.white70),
                   ),
                   const Spacer(),
