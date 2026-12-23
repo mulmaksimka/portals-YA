@@ -47,6 +47,14 @@ class FakeProfileStore implements ProfileStore {
     soundOn = value;
   }
 
+  @override
+  bool voiceOn = true;
+
+  @override
+  Future<void> setVoiceOn(bool value) async {
+    voiceOn = value;
+  }
+
   final List<int> _dialogsDone = <int>[];
 
   @override
@@ -218,7 +226,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.6.0'), findsOneWidget);
+      expect(find.text('v0.7.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -326,13 +334,52 @@ void main() {
       await tester.pump();
 
       // Кнопка прослушивания есть на карточке слова.
-      expect(find.byIcon(Icons.record_voice_over), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey<String>('speakWord')), findsOneWidget);
 
       // Тап по кнопке не должен ломать игру: в тестовой среде TTS
       // недоступен, но сервис молча проглатывает такие ошибки.
-      await tester.tap(find.byIcon(Icons.record_voice_over));
+      await tester.tap(find.byKey(const ValueKey<String>('speakWord')));
       await tester.pump();
-      expect(find.byIcon(Icons.record_voice_over), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey<String>('speakWord')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Озвучку в спринте можно выключить отдельной кнопкой',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Деревня новичков'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      await tester.tap(find.text('Сессия 1'));
+      await tester.pump(const Duration(milliseconds: 700));
+      // Дозреваем переход: иначе шапка ещё в сдвинутом снапшоте M3
+      // и тап по кнопкам у правого края промахивается.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+
+      // Отдельный тумблер озвучки в шапке спринта.
+      expect(
+          find.byKey(const ValueKey<String>('voiceToggle')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('voiceToggle')));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+      expect(fake.voiceOn, isFalse);
     },
   );
 

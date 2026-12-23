@@ -8,12 +8,31 @@ import '../storage/profile_store.dart';
 /// Сервис бесплатный и работает без интернета: используется движок,
 /// встроенный в телефон (на Android это, как правило, Google TTS).
 /// Платных API и ключей нет.
+///
+/// Если в телефоне нет голосового движка (бывает на прошивках без
+/// сервисов Google), озвучка тихо не работает — приложение не падает.
+/// Проверить движок можно через [isAvailable].
 class SpeechService {
   SpeechService(this._profile);
 
   final ProfileStore _profile;
   final FlutterTts _tts = FlutterTts();
+
   bool _configured = false;
+  bool? _available;
+
+  /// Есть ли в системе голосовой движок? Результат запоминается.
+  Future<bool> isAvailable() async {
+    if (_available != null) return _available!;
+    try {
+      final List<dynamic> engines = await _tts.getEngines;
+      _available = engines.isNotEmpty;
+    } catch (_) {
+      // В тестовой среде или без движка плагин недоступен.
+      _available = false;
+    }
+    return _available!;
+  }
 
   Future<void> _configure() async {
     if (_configured) return;
@@ -31,9 +50,9 @@ class SpeechService {
     }
   }
 
+  /// Произносит текст, если включены и общий звук, и озвучка.
   Future<void> speak(String text) async {
-    // Общая настройка звука на карте глушит и голос.
-    if (!_profile.soundOn) return;
+    if (!_profile.soundOn || !_profile.voiceOn) return;
     await _configure();
     try {
       await _tts.stop();

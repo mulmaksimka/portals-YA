@@ -90,6 +90,21 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   @override
   void initState() {
     super.initState();
+    // Если голосового движка в телефоне нет — предупреждаем один раз,
+    // а не молчим: игрок должен понять, почему кнопки не звучат.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!ref.read(profileStoreProvider).voiceOn) return;
+      final bool available =
+          await ref.read(speechServiceProvider).isAvailable();
+      if (available || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Голосовой движок не найден: установи Google TTS (Настройки → Синтез речи).'),
+        ),
+      );
+    });
+
     final VillageLevelWords data = villageLevels[widget.level - 1];
     if (widget.isCheck) {
       _rounds = <_Round>[
@@ -193,6 +208,10 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       ));
       setState(() => _answered = true);
 
+      // Голос: слово звучит при верном и неверном ответе — так
+      // запоминается произношение.
+      ref.read(speechServiceProvider).speak(round.word.en);
+
       if (round.word.rare && !_legendaryFound.contains(round.word.en)) {
         ref.read(soundServiceProvider).play(SoundEffect.chest);
         _openChest(round.word);
@@ -213,6 +232,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         _chosenIndex = index;
       });
       ref.read(soundServiceProvider).play(SoundEffect.wrong);
+      ref.read(speechServiceProvider).speak(round.word.en);
       _scheduleAdvance();
     }
   }
@@ -233,6 +253,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       _chosenIndex = -1;
     });
     ref.read(soundServiceProvider).play(SoundEffect.wrong);
+    ref.read(speechServiceProvider).speak(round.word.en);
     _scheduleAdvance();
   }
 
@@ -376,6 +397,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         ),
         centerTitle: true,
         actions: [
+          const _VoiceToggle(),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Center(
@@ -541,7 +563,10 @@ class _WordCard extends StatelessWidget {
                       letterSpacing: 1,
                     ),
               ),
-              _SpeakButton(text: word.en),
+              _SpeakButton(
+                key: const ValueKey<String>('speakWord'),
+                text: word.en,
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -621,7 +646,7 @@ class _AnswerChip extends StatelessWidget {
 
 /// Кнопка прослушивания слова (TTS).
 class _SpeakButton extends ConsumerWidget {
-  const _SpeakButton({required this.text});
+  const _SpeakButton({required this.text, super.key});
 
   final String text;
 
@@ -632,6 +657,52 @@ class _SpeakButton extends ConsumerWidget {
           size: 22, color: AppTheme.portalTeal),
       tooltip: 'Послушать слово',
       onPressed: () => ref.read(speechServiceProvider).speak(text),
+    );
+  }
+}
+
+/// Отдельный тумблер озвучки слов в упражнениях.
+class _VoiceToggle extends ConsumerStatefulWidget {
+  const _VoiceToggle();
+
+  @override
+  ConsumerState<_VoiceToggle> createState() => _VoiceToggleState();
+}
+
+class _VoiceToggleState extends ConsumerState<_VoiceToggle> {
+  late bool _on;
+
+  @override
+  void initState() {
+    super.initState();
+    _on = ref.read(profileStoreProvider).voiceOn;
+  }
+
+  Future<void> _toggle() async {
+    final bool newValue = !_on;
+    setState(() => _on = newValue);
+    await ref.read(profileStoreProvider).setVoiceOn(newValue);
+    if (newValue) {
+      final bool available =
+          await ref.read(speechServiceProvider).isAvailable();
+      if (!available && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Голосовой движок не найден: установи Google TTS (Настройки → Синтез речи).'),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      key: const ValueKey<String>('voiceToggle'),
+      icon: Icon(_on ? Icons.record_voice_over : Icons.volume_off),
+      tooltip: _on ? 'Выключить озвучку' : 'Включить озвучку',
+      onPressed: _toggle,
     );
   }
 }

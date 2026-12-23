@@ -24,6 +24,12 @@ class ProfileStore {
 
   Future<void> setSoundOn(bool value) => _box.put('soundOn', value);
 
+  /// Озвучка слов (голос) в упражнениях включена? Отдельная настройка:
+  /// можно заглушить эффекты, но оставить голос — и наоборот.
+  bool get voiceOn => _box.get('voiceOn', defaultValue: true) == true;
+
+  Future<void> setVoiceOn(bool value) => _box.put('voiceOn', value);
+
   /// Диалоговый квест уровня уже пройден?
   bool isDialogDone(int level) =>
       (_box.get('dialogDone', defaultValue: <int>[]) as List)
