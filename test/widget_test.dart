@@ -223,4 +223,38 @@ void main() {
       expect(find.text('Уровень 1'), findsNWidgets(2));
     },
   );
+
+  testWidgets(
+    'Кнопка «Пропустить» сохраняет старт и открывает карту',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const PortalsApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Войти в портал'));
+      // Сразу один кадр без времени: переход стартует с нуля, иначе
+      // снапшот перехода Material 3 оставляет экран сдвинутым и тап
+      // по «Пропустить» промахивается.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+      expect(find.text('Портал-квест'), findsOneWidget);
+
+      await tester.tap(find.text('Пропустить'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      expect(find.text('Порталы'), findsOneWidget);
+      expect(fake.placementDone, isTrue);
+      expect(fake.level, 'A1');
+    },
+  );
 }

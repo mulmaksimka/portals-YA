@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../worlds/world_map_screen.dart';
 import 'placement_questions.dart';
 import 'placement_result_screen.dart';
 
@@ -11,14 +14,15 @@ import 'placement_result_screen.dart';
 ///
 /// Алгоритм адаптивный: два верных ответа подряд поднимают сложность,
 /// ошибка опускает на уровень ниже (но не ниже A1). Всего 12 вопросов.
-class PlacementTestScreen extends StatefulWidget {
+class PlacementTestScreen extends ConsumerStatefulWidget {
   const PlacementTestScreen({super.key});
 
   @override
-  State<PlacementTestScreen> createState() => _PlacementTestScreenState();
+  ConsumerState<PlacementTestScreen> createState() =>
+      _PlacementTestScreenState();
 }
 
-class _PlacementTestScreenState extends State<PlacementTestScreen> {
+class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
   static const int totalQuestions = 12;
 
   final Random _random = Random();
@@ -53,6 +57,21 @@ class _PlacementTestScreenState extends State<PlacementTestScreen> {
   void dispose() {
     _nextTimer?.cancel();
     super.dispose();
+  }
+
+  /// Пропуск теста: сохраняем стартовый уровень A1 и открываем карту.
+  ///
+  /// Так тест не появляется заново при каждом запуске, а перепройти
+  /// его можно в любой момент кнопкой на карте миров.
+  void _skipTest() {
+    unawaited(
+      ref.read(profileStoreProvider).savePlacement(cefrLevels.first),
+    );
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const WorldMapScreen(),
+      ),
+    );
   }
 
   void _pickNextQuestion() {
@@ -115,7 +134,15 @@ class _PlacementTestScreenState extends State<PlacementTestScreen> {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Портал-квест')),
+      appBar: AppBar(
+        title: const Text('Портал-квест'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: _skipTest,
+            child: const Text('Пропустить'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -321,17 +348,23 @@ class _OptionButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border),
       ),
-      child: ListTile(
-        onTap: onTap,
-        title: Text(
-          label,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(color: textColor),
+      child: Material(
+        // ListTile рисует фон и брызги на ближайшем Material — без
+        // своего Material под DecoratedBox всплывают отладочные
+        // предупреждения в тестах.
+        type: MaterialType.transparency,
+        child: ListTile(
+          onTap: onTap,
+          title: Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: textColor),
+          ),
+          trailing: icon != null ? Icon(icon, color: border) : null,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        trailing: icon != null ? Icon(icon, color: border) : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
