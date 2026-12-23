@@ -211,6 +211,11 @@ void main() {
 
       await tester.tap(find.text('Деревня новичков'));
       await tester.pump(const Duration(milliseconds: 700));
+      // Ещё один кадр: переход маршрута завершается в первом кадре,
+      // а обновление оверлея навигатора происходит в следующем — без
+      // этого кадра виджеты Деревни остаются «за кулисами» (offstage)
+      // и find.text их не находит.
+      await tester.pump();
 
       expect(find.text('Сессия 1'), findsOneWidget);
       expect(find.text('Финальный чек'), findsOneWidget);
