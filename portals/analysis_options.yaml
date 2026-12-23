@@ -1,0 +1,8 @@
+# Правила качества кода (стандартный набор Flutter).
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # В новых версиях Flutter появился новый пакет интерфейса,
+    # старый пока работает — пока не переключаемся, предупреждение выключаем.
+    deprecated_member_use: ignore

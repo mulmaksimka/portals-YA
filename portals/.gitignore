@@ -1,0 +1,23 @@
+# Временные файлы операционной системы
+.DS_Store
+Thumbs.db
+
+# Файлы сборки и кэша Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Файлы сред разработки
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Логи и сгенерированная документация
+*.log
+**/doc/api/
