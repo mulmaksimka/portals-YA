@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/profile_store.dart';
 import '../worlds/world_map_screen.dart';
+import 'onboarding_intro_screen.dart';
 
-/// Стартовая заставка: короткая сцена с названием игры,
-/// затем переход на карту миров.
-class SplashScreen extends StatefulWidget {
+/// Стартовая заставка: короткая сцена с названием игры, затем переход
+/// на портал-квест (если тест ещё не пройден) или на карту миров.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
     Future<void>.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
+      final bool done = ref.read(profileStoreProvider).placementDone;
+
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (BuildContext context) => const WorldMapScreen(),
+          builder: (BuildContext context) =>
+              done ? const WorldMapScreen() : const OnboardingIntroScreen(),
         ),
       );
     });
