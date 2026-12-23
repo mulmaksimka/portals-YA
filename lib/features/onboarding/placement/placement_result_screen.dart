@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/soft_route.dart';
 import '../../worlds/world_map_screen.dart';
 
 /// Экран результата: показывает вычисленный уровень,
@@ -105,7 +106,7 @@ class _PlacementResultScreenState extends ConsumerState<PlacementResultScreen> {
                 child: FilledButton(
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
+                      SoftRoute<void>(
                         builder: (BuildContext context) => const WorldMapScreen(),
                       ),
                     );

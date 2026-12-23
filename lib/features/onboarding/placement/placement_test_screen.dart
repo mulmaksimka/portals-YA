@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/soft_route.dart';
 import '../../worlds/world_map_screen.dart';
 import 'placement_questions.dart';
 import 'placement_result_screen.dart';
@@ -68,7 +69,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
       ref.read(profileStoreProvider).savePlacement(cefrLevels.first),
     );
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      SoftRoute<void>(
         builder: (BuildContext context) => const WorldMapScreen(),
       ),
     );
@@ -113,7 +114,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
 
     if (_asked >= totalQuestions) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
+        SoftRoute<void>(
           builder: (BuildContext context) =>
               PlacementResultScreen(level: cefrLevels[_band]),
         ),

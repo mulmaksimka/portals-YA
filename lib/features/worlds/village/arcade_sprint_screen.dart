@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/dictionary/dictionary_service.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/soft_route.dart';
 import '../../../data/words_village.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -354,7 +356,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      SoftRoute<void>(
         builder: (BuildContext context) => SessionResultScreen(
           world: widget.world,
           outcome: SessionOutcome(
@@ -504,7 +506,8 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
 
 enum _ChipState { idle, correct, wrong, faded }
 
-class _WordCard extends StatelessWidget {
+/// Карточка слова в спринте.
+class _WordCard extends ConsumerWidget {
   const _WordCard({required this.word, this.answeredCorrectly});
 
   final SprintWord word;
@@ -513,7 +516,7 @@ class _WordCard extends StatelessWidget {
   final bool? answeredCorrectly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final Color glowColor;
     if (answeredCorrectly == null) {
       glowColor = AppTheme.portalPurple;
@@ -577,8 +580,41 @@ class _WordCard extends StatelessWidget {
                 .bodySmall
                 ?.copyWith(color: Colors.white70),
           ),
+          // Транскрипция из словаря — появляется после ответа, когда
+          // карточка на паузе и её можно спокойно прочитать.
+          if (answeredCorrectly != null) _PhoneticLine(en: word.en),
         ],
       ),
+    );
+  }
+}
+
+/// Строка с транскрипцией (IPA) из Free Dictionary API.
+class _PhoneticLine extends ConsumerWidget {
+  const _PhoneticLine({required this.en});
+
+  final String en;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FutureBuilder<DictionaryEntry?>(
+      future: ref.watch(dictionaryServiceProvider).lookup(en),
+      builder: (
+        BuildContext context,
+        AsyncSnapshot<DictionaryEntry?> snapshot,
+      ) {
+        final String? phonetic = snapshot.data?.phonetic;
+        return SizedBox(
+          height: 20,
+          child: Align(
+            alignment: Alignment.center,
+            child: Text(
+              phonetic ?? '',
+              style: const TextStyle(fontSize: 14, color: Colors.white70),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -644,7 +680,8 @@ class _AnswerChip extends StatelessWidget {
   }
 }
 
-/// Кнопка прослушивания слова (TTS).
+/// Кнопка прослушивания слова: сначала живое аудио из словаря,
+/// если его нет — системный TTS.
 class _SpeakButton extends ConsumerWidget {
   const _SpeakButton({required this.text, super.key});
 
@@ -656,7 +693,16 @@ class _SpeakButton extends ConsumerWidget {
       icon: const Icon(Icons.record_voice_over,
           size: 22, color: AppTheme.portalTeal),
       tooltip: 'Послушать слово',
-      onPressed: () => ref.read(speechServiceProvider).speak(text),
+      onPressed: () async {
+        final bool played = await ref
+            .read(dictionaryServiceProvider)
+            .playPronunciation(text);
+        if (!played) {
+          await ref
+              .read(speechServiceProvider)
+              .speak(text, respectVoiceSetting: false);
+        }
+      },
     );
   }
 }

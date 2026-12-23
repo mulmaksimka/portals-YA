@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/soft_route.dart';
 import '../../../data/dialogs_village.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
@@ -47,7 +48,7 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
 
   Future<void> _openSession(int session, bool isCheck) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      SoftRoute<void>(
         builder: (BuildContext context) => ArcadeSprintScreen(
           world: widget.world,
           level: _level,
@@ -67,7 +68,7 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
 
   Future<void> _openDialog() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      SoftRoute<void>(
         builder: (BuildContext context) =>
             DialogQuestScreen(quest: _dialogQuest(_level)),
       ),

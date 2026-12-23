@@ -7,7 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:portals/app.dart';
+import 'package:portals/core/dictionary/dictionary_service.dart';
 import 'package:portals/core/storage/profile_store.dart';
+import 'package:portals/features/worlds/village/session_outcome.dart';
+import 'package:portals/features/worlds/village/session_result_screen.dart';
+import 'package:portals/features/worlds/world_info.dart';
 
 /// Фейковое хранилище профиля в памяти.
 ///
@@ -16,6 +20,18 @@ import 'package:portals/core/storage/profile_store.dart';
 /// «замораживает» асинхронность), поэтому await на записи в бокс
 /// зависал до таймаута. Подменяем провайдер — и тесты становятся
 /// быстрыми и предсказуемыми.
+/// Фейковый словарь: всегда отдаёт транскрипцию и не играет аудио.
+class FakeDictionaryService extends DictionaryService {
+  FakeDictionaryService(super.profile);
+
+  @override
+  Future<DictionaryEntry?> lookup(String word) async =>
+      const DictionaryEntry(word: 'test', phonetic: '/tɛst/', audioUrl: 'x');
+
+  @override
+  Future<bool> playPronunciation(String word) async => false;
+}
+
 class FakeProfileStore implements ProfileStore {
   FakeProfileStore({
     this.placementDone = false,
@@ -226,7 +242,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.7.0'), findsOneWidget);
+      expect(find.text('v0.8.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -487,6 +503,84 @@ void main() {
       expect(find.text('Порталы'), findsOneWidget);
       expect(fake.placementDone, isTrue);
       expect(fake.level, 'A1');
+    },
+  );
+
+  test('Словарь: ответ API разбирается в транскрипцию и аудио', () {
+    final dynamic json = <dynamic>[<String, dynamic>{
+      'word': 'bread',
+      'phonetic': '/brɛd/',
+      'phonetics': <dynamic>[
+        <String, dynamic>{'text': '/brɛd/', 'audio': ''},
+        <String, dynamic>{
+          'text': '/brɛd/',
+          'audio':
+              'https://api.dictionaryapi.dev/media/pronunciations/en/bread-us.mp3',
+        },
+      ],
+      'meanings': <dynamic>[],
+    }];
+
+    final DictionaryEntry? entry = DictionaryService.parseEntry(json, 'bread');
+    expect(entry, isNotNull);
+    expect(entry!.phonetic, '/brɛd/');
+    expect(entry.audioUrl, endsWith('bread-us.mp3'));
+  });
+
+  test('Словарь: без аудио и транскрипции — null, игра не ломается', () {
+    final dynamic json = <dynamic>[<String, dynamic>{
+      'word': 'xyzzy',
+      'meanings': <dynamic>[],
+    }];
+    expect(DictionaryService.parseEntry(json, 'xyzzy'), isNull);
+    expect(DictionaryService.parseEntry(<dynamic>[], 'xyzzy'), isNull);
+    expect(DictionaryService.parseEntry(<String, dynamic>{}, 'xyzzy'), isNull);
+  });
+
+  testWidgets(
+    'На экране результата показывается транскрипция слов',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      const SessionOutcome outcome = SessionOutcome(
+        level: 1,
+        session: 1,
+        isCheck: false,
+        score: 100,
+        previousBest: 60,
+        correctCount: 1,
+        totalCount: 2,
+        bestCombo: 1,
+        coins: 30,
+        xp: 20,
+        stars: null,
+        rounds: <RoundLog>[
+          RoundLog(en: 'bread', ru: 'хлеб', isNew: true, correct: true),
+          RoundLog(en: 'water', ru: 'вода', isNew: false, correct: false),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            profileStoreProvider.overrideWithValue(fake),
+            dictionaryServiceProvider
+                .overrideWithValue(FakeDictionaryService(fake)),
+          ],
+          child: MaterialApp(
+            home: SessionResultScreen(
+              world: worlds.first,
+              outcome: outcome,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('bread — хлеб'), findsOneWidget);
+      expect(find.text('water — вода'), findsOneWidget);
+      // Фейковый словарь возвращает одну транскрипцию для всех слов.
+      expect(find.textContaining('/tɛst/'), findsNWidgets(2));
     },
   );
 }

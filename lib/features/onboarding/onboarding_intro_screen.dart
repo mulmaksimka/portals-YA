@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/soft_route.dart';
 import 'placement/placement_test_screen.dart';
 
 /// Вступительная сцена онбординга: Хранитель порталов
@@ -71,7 +72,7 @@ class OnboardingIntroScreen extends StatelessWidget {
                 child: FilledButton(
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
+                      SoftRoute<void>(
                         builder: (BuildContext context) => const PlacementTestScreen(),
                       ),
                     );

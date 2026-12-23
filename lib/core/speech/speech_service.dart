@@ -50,9 +50,14 @@ class SpeechService {
     }
   }
 
-  /// Произносит текст, если включены и общий звук, и озвучка.
-  Future<void> speak(String text) async {
-    if (!_profile.soundOn || !_profile.voiceOn) return;
+  /// Произносит текст, если включён общий звук.
+  ///
+  /// По умолчанию учитывает и тумблер озвучки (автоозвучка в упражнениях).
+  /// Ручные кнопки «Послушать» передают respectVoiceSetting: false —
+  /// пользователь нажал сам, значит хочет услышать.
+  Future<void> speak(String text, {bool respectVoiceSetting = true}) async {
+    if (!_profile.soundOn) return;
+    if (respectVoiceSetting && !_profile.voiceOn) return;
     await _configure();
     try {
       await _tts.stop();

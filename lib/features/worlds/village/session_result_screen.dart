@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/dictionary/dictionary_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/speech/speech_service.dart';
+import '../../../core/ui/soft_route.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'session_outcome.dart';
 
 /// Экран результата сессии: очки, рекорд, точность, награда
-/// и слова, которые встретились за раунд.
-class SessionResultScreen extends StatelessWidget {
+/// и слова, которые встретились за раунд (с транскрипцией).
+class SessionResultScreen extends ConsumerStatefulWidget {
   const SessionResultScreen({
     super.key,
     required this.world,
@@ -19,14 +21,47 @@ class SessionResultScreen extends StatelessWidget {
   final WorldInfo world;
   final SessionOutcome outcome;
 
-  bool get _isRecord => outcome.score > outcome.previousBest;
+  @override
+  ConsumerState<SessionResultScreen> createState() =>
+      _SessionResultScreenState();
+}
 
-  double get _accuracy =>
-      outcome.totalCount == 0 ? 0 : outcome.correctCount / outcome.totalCount;
+class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
+  /// Транскрипции запрашиваются один раз при открытии экрана.
+  late final Map<String, Future<DictionaryEntry?>> _lookups;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookups = <String, Future<DictionaryEntry?>>{
+      for (final RoundLog log in _uniqueWords())
+        log.en.toLowerCase():
+            ref.read(dictionaryServiceProvider).lookup(log.en),
+    };
+  }
+
+  List<RoundLog> _uniqueWords() {
+    final List<RoundLog> unique = <RoundLog>[];
+    for (final RoundLog log in widget.outcome.rounds) {
+      if (!unique.any((RoundLog u) => u.en == log.en)) {
+        unique.add(log);
+      }
+    }
+    return unique;
+  }
+
+  bool get _isRecord =>
+      widget.outcome.score > widget.outcome.previousBest;
+
+  double get _accuracy => widget.outcome.totalCount == 0
+      ? 0
+      : widget.outcome.correctCount / widget.outcome.totalCount;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final SessionOutcome outcome = widget.outcome;
+    final WorldInfo world = widget.world;
 
     return Scaffold(
       appBar: AppBar(
@@ -139,7 +174,7 @@ class SessionResultScreen extends StatelessWidget {
                   child: FilledButton.tonal(
                     onPressed: () {
                       Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(
+                        SoftRoute<void>(
                           builder: (BuildContext context) =>
                               ArcadeSprintScreen(
                             world: world,
@@ -169,18 +204,13 @@ class SessionResultScreen extends StatelessWidget {
   }
 
   List<Widget> _buildWordRows() {
-    // Группируем по слову: уникальные, в порядке первого появления.
-    final List<RoundLog> unique = <RoundLog>[];
-    for (final RoundLog log in outcome.rounds) {
-      if (!unique.any((RoundLog u) => u.en == log.en)) {
-        unique.add(log);
-      }
-    }
+    final List<RoundLog> unique = _uniqueWords();
     return [
       for (final RoundLog log in unique)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
                 log.correct ? Icons.check_circle : Icons.cancel,
@@ -189,9 +219,37 @@ class SessionResultScreen extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  '${log.en} — ${log.ru}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${log.en} — ${log.ru}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    // Транскрипция из словаря (если есть интернет —
+                    // иначе строка остаётся пустой).
+                    SizedBox(
+                      height: 16,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FutureBuilder<DictionaryEntry?>(
+                          future: _lookups[log.en.toLowerCase()],
+                          builder: (
+                            BuildContext context,
+                            AsyncSnapshot<DictionaryEntry?> snapshot,
+                          ) {
+                            final String? phonetic = snapshot.data?.phonetic;
+                            return Text(
+                              phonetic ?? '',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.white54),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               _SpeakButton(text: log.en),
@@ -216,7 +274,8 @@ class SessionResultScreen extends StatelessWidget {
   }
 }
 
-/// Кнопка прослушивания слова (TTS).
+/// Кнопка прослушивания слова: сначала живое аудио из словаря,
+/// если его нет — системный TTS.
 class _SpeakButton extends ConsumerWidget {
   const _SpeakButton({required this.text});
 
@@ -228,7 +287,16 @@ class _SpeakButton extends ConsumerWidget {
       icon: const Icon(Icons.record_voice_over,
           size: 22, color: AppTheme.portalTeal),
       tooltip: 'Послушать слово',
-      onPressed: () => ref.read(speechServiceProvider).speak(text),
+      onPressed: () async {
+        final bool played = await ref
+            .read(dictionaryServiceProvider)
+            .playPronunciation(text);
+        if (!played) {
+          await ref
+              .read(speechServiceProvider)
+              .speak(text, respectVoiceSetting: false);
+        }
+      },
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/soft_route.dart';
 import '../../core/version.dart';
 import '../worlds/world_map_screen.dart';
 import 'onboarding_intro_screen.dart';
@@ -40,7 +41,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final bool done = ref.read(profileStoreProvider).placementDone;
 
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      SoftRoute<void>(
         builder: (BuildContext context) =>
             done ? const WorldMapScreen() : const OnboardingIntroScreen(),
       ),

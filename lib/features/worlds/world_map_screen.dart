@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../onboarding/placement/placement_test_screen.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/storage/profile_store.dart';
+import '../../core/ui/soft_route.dart';
 import 'village/village_level_screen.dart';
 import 'world_info.dart';
 
@@ -25,7 +26,7 @@ class WorldMapScreen extends ConsumerWidget {
             tooltip: 'Перепройти тест уровня',
             onPressed: () {
               Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(
+                SoftRoute<void>(
                   builder: (BuildContext context) => const PlacementTestScreen(),
                 ),
               );
@@ -203,7 +204,7 @@ class _WorldCardState extends State<_WorldCard>
     // на следующих шагах.
     if (widget.world.id == 'village') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        SoftRoute<void>(
           builder: (BuildContext context) =>
               VillageLevelScreen(world: widget.world),
         ),

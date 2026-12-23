@@ -365,7 +365,8 @@ class _SpeakButton extends ConsumerWidget {
       icon: const Icon(Icons.record_voice_over,
           size: 22, color: AppTheme.portalTeal),
       tooltip: 'Послушать',
-      onPressed: () => ref.read(speechServiceProvider).speak(text),
+      onPressed: () =>
+          ref.read(speechServiceProvider).speak(text, respectVoiceSetting: false),
     );
   }
 }
