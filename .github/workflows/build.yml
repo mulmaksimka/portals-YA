@@ -1,5 +1,9 @@
 name: Build Android APK
 
+# Разрешаем публиковать релизы (APK выкладывается в раздел Releases)
+permissions:
+  contents: write
+
 # Сборка запускается автоматически при каждом обновлении кода
 # и по кнопке «Run workflow» во вкладке Actions.
 on:
@@ -43,3 +47,18 @@ jobs:
           # скачать старый файл под тем же именем.
           name: portals-apk-v0.3.1
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Опубликовать APK в релизах GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Версию берём из pubspec.yaml (что до «+»), тег — v0.3.1 и т.п.
+          VERSION=$(grep -E '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d'+' -f1)
+          echo "Публикуем версию: $VERSION"
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" build/app/outputs/flutter-apk/app-release.apk --clobber
+          else
+            gh release create "v$VERSION" build/app/outputs/flutter-apk/app-release.apk \
+              --title "Portals v$VERSION" \
+              --notes "Собрано автоматически из ветки main. Ставится поверх старой версии."
+          fi
