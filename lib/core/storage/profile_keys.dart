@@ -15,9 +15,16 @@
 /// (номер суток через CalendarPolicy) и составные ключи уровней.
 /// Подменять их патч-строками нельзя — это потеря прогресса игроков,
 /// поэтому здесь закреплены фактические ключи проекта.
-const String profileBoxName = 'profile';
+// Публикуется и как верхнеуровневая константа (совместимость).
+const String profileBoxName = ProfileKeys.profileBoxName;
 
 abstract final class ProfileKeys {
+  // ---------- Контейнер ----------
+  /// Имя Hive-бокса профиля (исправление сборок №33–34: раньше
+  /// ProfileKeys.profileBoxName использовался в profile_store.dart и
+  /// main.dart, но существовал только как верхнеуровневая константа).
+  static const String profileBoxName = 'profile';
+
   // ---------- Схема ----------
   /// Версия схемы профиля (миграция v3, CalendarPolicy).
   static const String schemaVersion = 'schemaVersion';
