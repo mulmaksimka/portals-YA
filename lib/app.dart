@@ -12,8 +12,8 @@ class PortalsApp extends StatelessWidget {
     return MaterialApp(
       title: 'Portals',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.dark,
+      darkTheme: AppTheme.dark,
       home: const SplashScreen(),
     );
   }
