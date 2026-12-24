@@ -57,10 +57,22 @@ jobs:
               t = re.sub(r'(<manifest[^>]*>)',
                          r'\1\n    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE"/>\n        </intent>\n    </queries>',
                          t, count=1)
+          # Имя приложения под иконкой: «Portals». flutter create ставит
+          # имя проекта в нижнем регистре — правим на брендовое.
+          t = re.sub(r'android:label="[^"]*"',
+                     'android:label="Portals"', t, count=1)
           p.write_text(t, encoding='utf-8')
           print('INTERNET permission:', 'уже был' if had_internet else 'добавлен')
           print('queries TTS_SERVICE:', 'уже был' if had_queries else 'добавлен')
+          print('Название приложения: Portals')
           PY
+
+      # Фирменная графика: адаптивная иконка и тёмный сплэш. flutter create
+      # каждый раз генерирует дефолтные ресурсы (синяя иконка Flutter и
+      # белый сплэш) — поверх них кладём наши из android_branding/res:
+      # иконки по плотностям, адаптивные слои и тёмный сплэш-фон.
+      - name: Применить фирменные иконки и тёмный сплэш
+        run: cp -rv android_branding/res/. android/app/src/main/res/
 
       - name: Скачать зависимости
         run: flutter pub get

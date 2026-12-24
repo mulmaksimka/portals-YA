@@ -430,11 +430,14 @@ void main() {
         ),
       );
 
-      expect(find.text('Portals'), findsOneWidget);
+      // Заставка — анимированная: фон-сцена + собирающийся логотип,
+      // поэтому проверяем наличие арта и версии сборки.
+      expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.16.1'), findsOneWidget);
+      expect(find.text('v0.17.0'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 3));
+      // Хореография заставки длится 5.2 секунды, после этого — переход.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Порталы'), findsOneWidget);
@@ -451,7 +454,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Хореография заставки длится 5.2 секунды, после этого — переход.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Хранитель порталов'), findsOneWidget);
@@ -471,7 +475,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.text('Деревня новичков'));
@@ -500,7 +505,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Порталы'), findsOneWidget);
@@ -525,7 +531,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.text('Деревня новичков'));
@@ -563,7 +570,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.text('Деревня новичков'));
@@ -603,7 +611,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.text('Деревня новичков'));
@@ -673,7 +682,8 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 3));
+      // Заставка длится 5.2 секунды: доводим таймер перехода.
+      await tester.pump(const Duration(seconds: 5, milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.text('Войти в портал'));

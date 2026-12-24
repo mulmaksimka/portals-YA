@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Сплэш на Android 12+ (Splash Screen API): фон в тон тёмной темы
+     Portals (#101020), по центру системы показывают иконку приложения.
+     Полностью заменяет сгенерированный flutter create белый вариант. -->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">#101020</item>
+    </style>
+</resources>

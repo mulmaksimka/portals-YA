@@ -1,4 +1,5 @@
-Звуки в этой папке — свободные ассеты Kenney (kenney.nl).
+Звуки в этой папке — свободные ассеты Kenney (kenney.nl) и звуки
+сплэш-экрана Portals (CC0).
 
 Лицензия: CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
@@ -17,3 +18,22 @@ https://creativecommons.org/publicdomain/zero/1.0/
   https://kenney.nl/assets/digital-audio
   Зеркало: https://github.com/mge372585-png/kenney-audio-packs
   (использованы файлы powerUp3, powerUp9)
+
+--- Сплэш-экран (звуки и музыка, все CC0 1.0) ---
+
+- portal_open.ogg — «Magic Portal Open», Qvantor
+  https://freesound.org/people/Qvantor/sounds/880774/
+  CC0 1.0. Изменено: моно, нормализация до −1.5 dBFS, OGG Vorbis.
+- letter_fly.ogg — «Swish Swipe Short», Qvantor
+  https://freesound.org/people/Qvantor/sounds/877976/
+  CC0 1.0. Изменено: моно, нормализация до −1.5 dBFS, OGG Vorbis.
+- letter_land.ogg — «Soft Impact — Pillow Hit», KoimeMatsuchiya
+  https://freesound.org/people/KoimeMatsuchiya/sounds/872227/
+  CC0 1.0. Изменено: моно, нормализация до −1.5 dBFS, OGG Vorbis.
+- assembly_shimmer.ogg — «Magic Vanish Disappear», Qvantor
+  https://freesound.org/people/Qvantor/sounds/880778/
+  CC0 1.0. Изменено: моно, нормализация до −1.5 dBFS, OGG Vorbis.
+- music_menu_loop.ogg — «Blue Mercury Enchantment», OpenGameArt (CC0)
+  https://opengameart.org/content/blue-mercury-enchantment
+  CC0 1.0. Изменено: нормализация до −1.5 dBFS, OGG Vorbis
+  (исходник автора уже зациклен, стык родной).
