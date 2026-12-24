@@ -13,20 +13,22 @@ import '../../core/version.dart';
 import '../home/home_shell.dart';
 import 'onboarding_intro_screen.dart';
 
-/// Стартовая заставка Portals ENG. — «портал собирает логотип».
+/// Стартовая заставка Portals ENG. (v5) — «логотип собирается из портала».
 ///
-/// Хореография (по дизайн-версии v4):
-/// 1) портал открывается: кольцо раскрывается со вспышкой свечения;
-/// 2) буквы по очереди ВЫПАДАЮТ из портала и ПРИЗЕМЛЯЮТСЯ на мостовую
-///    (светящаяся линия под логотипом), с отскоком и сплющиванием;
-/// 3) пробегает блик — логотип собран.
+/// Хореография:
+/// 1) портал на фоновой сцене открывается: светящееся кольцо раскрывается
+///    прямо в портале сцены, вспышка, пульсация ядра;
+/// 2) буквы по очереди ВЫЛЕТАЮТ из портала: рождаются маленькими в центре
+///    портала, растут в полёте, летят по дуге к своим местам со светящимся
+///    шлейфом и лёгким вращением; приземляются с отскоком, сплющиванием
+///    и снопом искр;
+/// 3) под логотипом загорается мостовая, по собранному логотипу пробегает блик.
 ///
-/// Буквы рисуются CustomPainter'ом, центрирование считается по фактической
-/// суммарной ширине — текст всегда строго по центру. Звуки проигрываются
-/// синхронно с анимацией, только если звук не выключен в настройках.
-///
-/// Через 5.2 секунды — переход на портал-квест (если определение уровня
-/// ещё не пройдено) или на карту миров.
+/// Логотип рисуется CustomPainter'ом на весь экран: точка вылета вычисляется
+/// из геометрии фоновой картинки (портал в сцене), пропорции логотипа — как
+/// в wordmark v2. Звуки синхронны с анимацией и играют, только если звук не
+/// выключен в настройках. Через 5.2 секунды — переход на онбординг или карту
+/// миров.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -37,7 +39,7 @@ class SplashScreen extends ConsumerStatefulWidget {
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
   late final AnimationController _open; // открытие портала
-  late final AnimationController _intro; // падение и сборка букв
+  late final AnimationController _intro; // полёт и сборка букв
   late final AnimationController _breath; // дыхание фона
   late final Animation<double> _bgScale;
 
@@ -74,14 +76,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         const Duration(milliseconds: 900),
         _startMusic,
       ));
-      // свист в момент, когда первая буква выпадает
+      // свист в момент вылета первой буквы из портала
       _timers.add(Timer(
-        const Duration(milliseconds: 1450),
+        const Duration(milliseconds: 1150),
         () => _play('letter_fly.ogg'),
       ));
-      // шаги приземления букв: старт 1300 + ... ровно по painter-таймингу
+      // приземления букв — ровно по painter-таймингу (1670 + 155*i мс)
       for (var i = 0; i < 8; i++) {
-        _timers.add(Timer(Duration(milliseconds: 1300 + 210 * i + 330), () {
+        _timers.add(Timer(Duration(milliseconds: 1670 + 155 * i), () {
           if (_disposed) return;
           if (i == 7) {
             _play('assembly_shimmer.ogg');
@@ -172,21 +174,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               alignment: Alignment.topCenter,
             ),
           ),
-          // --- Слой 2: анимированный логотип «Portals ENG.» ---
-          Align(
-            alignment: const Alignment(0, 0.48),
-            child: FractionallySizedBox(
-              widthFactor: 0.66,
-              child: AspectRatio(
-                aspectRatio: 5.2,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_open, _intro]),
-                  builder: (BuildContext context, Widget? _) => CustomPaint(
-                    painter: _PortalWordmarkPainter(
-                      openT: _open.value,
-                      introT: _intro.value,
-                    ),
-                  ),
+          // --- Слой 2: анимированный логотип «Portals ENG.» на весь экран ---
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_open, _intro]),
+              builder: (BuildContext context, Widget? _) => CustomPaint(
+                painter: _PortalWordmarkPainter(
+                  openT: _open.value,
+                  introT: _intro.value,
                 ),
               ),
             ),
@@ -239,8 +234,10 @@ class _PortalWordmarkPainter extends CustomPainter {
 
   static const List<String> _letters = ['P', 'r', 't', 'a', 'l', 's'];
 
-  // Пропорции (в долях fontSize): кольцо «o» вместо буквы.
-  static const double _kRingGap = 0.54;
+  // --- Пропорции логотипа (доли fontSize) ---
+  // Зазор кольца «o» теперь как у обычных букв: раньше был 0.54 — кольцо
+  // «уезжало» от «P» (баг со скриншота v0.17.0).
+  static const double _kRingGap = 0.07;
   static const double _kRingR = 0.4375;
   static const double _kRingW = 0.125;
   static const double _kPillGap = 0.30;
@@ -248,6 +245,20 @@ class _PortalWordmarkPainter extends CustomPainter {
   static const double _kPillFont = 0.40;
   static const double _kPillPad = 0.22;
   static const double _kPillTrack = 0.07;
+
+  // --- Хореография (в долях окна _intro = 3600 мс) ---
+  static const double _kFlyStart0 = 1150 / 3600; // вылет первой буквы
+  static const double _kFlyStep = 155 / 3600; // шаг между буквами
+  static const double _kFlyWin = 520 / 3600; // длительность полёта
+  static const double _kBounceWin = 0.10; // отскок после приземления
+  static const double _kSparkWin = 0.12; // искры после приземления
+  static const int _kParts = 8; // P, кольцо, r, t, a, l, s, плашка
+
+  // --- Геометрия портала на фоновой картинке 1080×2160 (измерено по сцене) ---
+  static const double _kPortalYFrac = 0.29; // центр по вертикали картинки
+  static const double _kPortalRFrac = 0.218; // радиус в долях ширины картинки
+  static const int _kImgW = 1080;
+  static const int _kImgH = 2160;
 
   TextStyle _style(double fontSize) => TextStyle(
         fontFamily: 'Nunito',
@@ -282,7 +293,7 @@ class _PortalWordmarkPainter extends CustomPainter {
   }
 
   List<_Part> _layout(Size size) {
-    final double fs = size.height * 0.82;
+    final double fs = math.min(0.104 * size.width, 0.185 * size.height);
     final TextPainter tp = TextPainter(textDirection: TextDirection.ltr);
     final double pwP = _measure(tp, 'P', fs);
     final double ringR = _kRingR * fs;
@@ -301,7 +312,7 @@ class _PortalWordmarkPainter extends CustomPainter {
         _kPillGap * fs +
         pillW;
     final double dx = (size.width - contentW) / 2; // центрирование по факту
-    final double baseline = size.height * 0.86;
+    final double baseline = size.height * 0.76;
     final double capMid = baseline - 0.36 * fs;
 
     final List<_Part> parts = <_Part>[
@@ -328,47 +339,62 @@ class _PortalWordmarkPainter extends CustomPainter {
     return parts;
   }
 
-  Offset _portalCenter(Size size, List<_Part> parts) =>
-      Offset(size.width / 2, -0.55 * size.height); // точка «выхода» из портала
+  /// Центр портала на экране: фоновая картинка ложится BoxFit.cover с
+  /// выравниванием topCenter, поэтому вертикаль картинки всегда заполнена
+  /// целиком (на телефонах), а горизонталь может обрезаться по бокам.
+  Offset _portalCenter(Size size) {
+    final double scale =
+        math.max(size.width / _kImgW, size.height / _kImgH);
+    return Offset(size.width / 2, _kPortalYFrac * _kImgH * scale);
+  }
+
+  double _portalScale(Size size) =>
+      math.max(size.width / _kImgW, size.height / _kImgH);
 
   @override
   void paint(Canvas canvas, Size size) {
     final List<_Part> parts = _layout(size);
-    final Offset portal = _portalCenter(size, parts);
     final double fs = parts.first.fs;
-    final double baseline = size.height * 0.86;
+    final double scale = _portalScale(size);
+    final Offset portal =
+        Offset(size.width / 2, _kPortalYFrac * _kImgH * scale);
+    final double portalR = _kPortalRFrac * _kImgW * scale;
+    final double baseline = size.height * 0.76;
 
-    // 1) Открытие портала: кольцо раскрывается из точки, вспышка.
+    // 1) Портал открывается: кольцо раскрывается прямо в сцене.
     final double openE =
         Curves.easeOutCubic.transform(openT.clamp(0.0, 1.0).toDouble());
     if (openE > 0) {
       final double flash = (1.0 - openE).clamp(0.0, 1.0).toDouble();
-      final double glowR = fs * (0.2 + 1.6 * openE);
+      // после вылета букв нарисованный эффект затухает — остаётся портал сцены
+      final double ringFade =
+          introT < 0.28 ? 1.0 : (1.0 - (introT - 0.28) / 0.20).clamp(0.0, 1.0).toDouble();
       canvas.save();
       canvas.translate(portal.dx, portal.dy);
       // вспышка в момент открытия
       if (flash > 0.01) {
         canvas.drawCircle(
           Offset.zero,
-          fs * (0.4 + 2.2 * (1 - flash)),
+          portalR * (0.5 + 1.3 * (1 - flash)),
           Paint()
-            ..color = PortalsColors.glowMint.withValues(alpha: 0.35 * flash)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24),
+            ..color = PortalsColors.glowMint.withValues(alpha: 0.30 * flash)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30),
         );
       }
-      // светящееся ядро + пульсация
-      final double pulse = 1.0 + 0.06 * math.sin(openT * 12.5);
+      // светящееся ядро с пульсацией
+      final double pulse = 1.0 + 0.05 * math.sin(openT * 12.5);
       canvas.drawCircle(
         Offset.zero,
-        glowR * 0.55 * pulse,
+        portalR * 0.60 * pulse,
         Paint()
-          ..color = PortalsColors.glowMint.withValues(alpha: 0.22 * openE)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30),
+          ..color =
+              PortalsColors.glowMint.withValues(alpha: 0.16 * openE * ringFade)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 34),
       );
-      // кольцо портала раскрывается
+      // кольцо портала раскрывается от точки до полного радиуса
       final Paint ringPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = fs * 0.09
+        ..strokeWidth = fs * 0.05
         ..strokeCap = StrokeCap.round
         ..shader = ui.Gradient.sweep(
           Offset.zero,
@@ -383,13 +409,29 @@ class _PortalWordmarkPainter extends CustomPainter {
           0.0,
           openE * 2 * math.pi,
         );
-      canvas.drawCircle(Offset.zero, glowR, ringPaint);
+      if (ringFade > 0.01) {
+        canvas.saveLayer(
+          Offset.zero & size,
+          Paint()..color = Colors.white.withValues(alpha: ringFade),
+        );
+        canvas.drawCircle(
+            Offset.zero, portalR * (0.25 + 0.75 * openE), ringPaint);
+        canvas.drawCircle(
+          Offset.zero,
+          portalR * (0.18 + 0.72 * openE),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = fs * 0.02
+            ..color = Colors.white.withValues(alpha: 0.35 * openE),
+        );
+        canvas.restore(); // saveLayer ringFade
+      }
       canvas.restore();
     }
 
     // 2) Мостовая: светящаяся линия под логотипом загорается по мере сборки.
     final double bridgeT =
-        ((introT - 0.30) / 0.65).clamp(0.0, 1.0).toDouble();
+        ((introT - 0.32) / 0.45).clamp(0.0, 1.0).toDouble();
     if (bridgeT > 0) {
       final double left = parts.first.cx - parts.first.w / 2;
       final double right = parts.last.cx + parts.last.w / 2;
@@ -411,34 +453,65 @@ class _PortalWordmarkPainter extends CustomPainter {
           RRect.fromRectAndRadius(rect, Radius.circular(fs * 0.017)), glow);
     }
 
-    // 3) Буквы: выпадение из портала, приземление с отскоком.
-    const int n = 8; // P, кольцо, r, t, a, l, s, плашка
-    for (var i = 0; i < n; i++) {
+    // 3) Буквы: вылет из портала по дуге, шлейф, приземление с искрами.
+    for (var i = 0; i < _kParts; i++) {
       final _Part p = parts[i];
-      final double start = 0.02 + i * 0.075;
-      final double e =
-          ((introT - start) / 0.34).clamp(0.0, 1.0).toDouble();
-      if (e <= 0) continue;
-      // падение: ускорение (easeInQuad) до 78% окна, затем отскок
-      final double dropU = (e / 0.78).clamp(0.0, 1.0).toDouble();
-      final double drop = Curves.easeInQuad.transform(dropU);
-      final double dy = (portal.dy - p.cy) * (1 - drop);
-      final double dx =
-          (portal.dx - p.cx) * (1 - math.pow(drop, 1.6).toDouble());
+      final double start = _kFlyStart0 + i * _kFlyStep;
+      final double uRaw = ((introT - start) / _kFlyWin).clamp(0.0, 1.0).toDouble();
+      if (uRaw <= 0) continue;
+      final double u = Curves.easeInOutCubic.transform(uRaw);
+
+      // приземление: отскок и сплющивание
       double bounce = 0;
       double squash = 1.0;
-      if (e > 0.78) {
-        final double b = ((e - 0.78) / 0.22).clamp(0.0, 1.0).toDouble();
+      if (uRaw >= 1) {
+        final double b =
+            ((introT - (start + _kFlyWin)) / _kBounceWin).clamp(0.0, 1.0).toDouble();
         bounce = math.sin(b * math.pi * 1.6) * fs * 0.055 * (1 - b);
         squash = 1.0 - 0.10 * math.sin(b * math.pi);
       }
-      final double opacity =
-          Curves.easeIn.transform(e).clamp(0.0, 1.0).toDouble();
-      // буква приближается из портала: стартует чуть крупнее и оседает
-      final double scale = 1.0 + 0.35 * (1 - drop);
 
+      // путь: из центра портала по дуге к своему месту
+      final Offset a = portal;
+      final Offset c = Offset(
+          a.dx + (p.cx - a.dx) * 0.30, a.dy + (p.cy - a.dy) * 0.72);
+      Offset at(double q) {
+        final double v = 1 - q;
+        return Offset(
+          v * v * a.dx + 2 * v * q * c.dx + q * q * p.cx,
+          v * v * a.dy + 2 * v * q * c.dy + q * q * p.cy,
+        );
+      }
+
+      final double scale = 0.22 + 0.78 * Curves.easeOutCubic.transform(u);
+      final double dir = i.isOdd ? -1.0 : 1.0;
+      final double rot =
+          p.kind == _Kind.pill ? 0.0 : (1 - u) * 0.55 * dir;
+      final double opacity = (uRaw / 0.12).clamp(0.0, 1.0).toDouble();
+
+      // шлейф: призрачные копии позади по пути полёта
+      if (uRaw < 1) {
+        for (var k = 1; k <= 3; k++) {
+          final double uk = u - k * 0.09;
+          if (uk <= 0) break;
+          final double gA = (0.28 / k) * opacity;
+          final Offset gp = at(uk);
+          final double gs =
+              0.22 + 0.78 * Curves.easeOutCubic.transform(uk);
+          canvas.save();
+          canvas.translate(gp.dx, gp.dy);
+          canvas.rotate(rot);
+          canvas.scale(gs);
+          canvas.translate(-p.cx, -p.cy);
+          _paintTrail(canvas, p, gA);
+          canvas.restore();
+        }
+      }
+
+      final Offset pos = at(u);
       canvas.save();
-      canvas.translate(p.cx + dx, p.cy + dy + bounce);
+      canvas.translate(pos.dx, pos.dy + bounce);
+      canvas.rotate(rot);
       canvas.scale(scale);
       canvas.scale(1.0, squash);
       canvas.translate(-p.cx, -p.cy);
@@ -459,6 +532,106 @@ class _PortalWordmarkPainter extends CustomPainter {
       }
       canvas.restore(); // saveLayer
       canvas.restore(); // transform
+
+      // искры при приземлении: сноп из точки базовой линии
+      if (uRaw >= 1) {
+        final double q =
+            ((introT - (start + _kFlyWin)) / _kSparkWin).clamp(0.0, 1.0).toDouble();
+        if (q > 0 && q < 1) {
+          final Offset land = Offset(p.cx, p.cy + fs * 0.30);
+          for (var k = 0; k < 8; k++) {
+            final double ang = k * math.pi / 4 + i * 0.7;
+            final double r =
+                fs * (0.10 + 0.55 * Curves.easeOut.transform(q));
+            final double al = (1 - q) * (1 - q) * 0.85;
+            canvas.drawCircle(
+              Offset(land.dx + math.cos(ang) * r,
+                  land.dy + math.sin(ang) * r * 0.6),
+              fs * 0.018 * (1 - q * 0.5),
+              Paint()
+                ..color = PortalsColors.glowMint.withValues(alpha: al),
+            );
+          }
+        }
+      }
+    }
+
+    // 4) Блик по собранному логотипу.
+    final double shineT =
+        ((introT - 0.79) / 0.18).clamp(0.0, 1.0).toDouble();
+    if (shineT > 0 && shineT < 1) {
+      final double left = parts.first.cx - parts.first.w / 2;
+      final double right = parts.last.cx + parts.last.w / 2;
+      final double midY = baseline - fs * 0.2;
+      final double x =
+          left - fs + (right - left + 2 * fs) * Curves.easeInOut.transform(shineT);
+      final Rect bar = Rect.fromCenter(
+        center: Offset(x, midY),
+        width: fs * 0.55,
+        height: fs * 1.5,
+      );
+      canvas.save();
+      canvas.translate(bar.center.dx, bar.center.dy);
+      canvas.rotate(-0.22);
+      canvas.translate(-bar.center.dx, -bar.center.dy);
+      canvas.drawRect(
+        bar.inflate(fs * 0.4),
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(bar.left, 0),
+            Offset(bar.right, 0),
+            const [Color(0x00FFFFFF), Color(0x59FFFFFF), Color(0x00FFFFFF)],
+            const [0.0, 0.5, 1.0],
+          )
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12)
+          ..blendMode = BlendMode.plus,
+      );
+      canvas.restore();
+    }
+  }
+
+  /// Мягкий светящийся силуэт для шлейфа (без полного стека слоёв).
+  void _paintTrail(Canvas canvas, _Part p, double alpha) {
+    switch (p.kind) {
+      case _Kind.glyph:
+        // центрируем так же, как в _paintGlyph: от верхнего левого угла
+        final TextPainter tp = TextPainter(
+          text: TextSpan(text: p.ch!, style: _style(p.fs)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        _layer(
+          canvas,
+          p.ch!,
+          p.fs,
+          Paint()
+            ..color = PortalsColors.glowMint.withValues(alpha: alpha)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+          Offset(p.cx - tp.width / 2, p.cy - tp.height / 2),
+        );
+        break;
+      case _Kind.ring:
+        canvas.drawCircle(
+          Offset(p.cx, p.cy),
+          p.w / 2,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = _kRingW * p.fs
+            ..color = PortalsColors.glowMint.withValues(alpha: alpha),
+        );
+        break;
+      case _Kind.pill:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+                center: Offset(p.cx, p.cy), width: p.w, height: p.pillH),
+            Radius.circular(p.pillH / 2),
+          ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = PortalsColors.glowMint.withValues(alpha: alpha),
+        );
+        break;
     }
   }
 

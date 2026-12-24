@@ -90,6 +90,38 @@ jobs:
       - name: Применить фирменные иконки и тёмный сплэш
         run: cp -rv android_branding/res/. android/app/src/main/res/
 
+      # flutter_local_notifications (напоминания о тренировке) требует
+      # core library desugaring в Gradle: без него шаг «Собрать APK» падает
+      # с ошибкой «Dependency ':flutter_local_notifications' requires core
+      # library desugaring to be enabled for :app». Папка android/
+      # генерируется заново в CI, поэтому патчим build.gradle(.kts) здесь —
+      # поддерживаем и новый Kotlin-DSL, и старый Groovy-шаблон.
+      - name: Включить desugaring для напоминаний
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          for name in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
+              p = pathlib.Path(name)
+              if not p.exists():
+                  continue
+              t = p.read_text(encoding='utf-8')
+              changes = []
+              if 'isCoreLibraryDesugaringEnabled' not in t and 'coreLibraryDesugaringEnabled' not in t:
+                  if name.endswith('.kts'):
+                      t = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', t, count=1)
+                  else:
+                      t = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', t, count=1)
+                  changes.append('compileOptions')
+              if 'desugar_jdk_libs' not in t:
+                  if name.endswith('.kts'):
+                      t = re.sub(r'(dependencies\s*\{)', r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")', t, count=1)
+                  else:
+                      t = re.sub(r'(dependencies\s*\{)', r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'", t, count=1)
+                  changes.append('dependencies')
+              p.write_text(t, encoding='utf-8')
+              print(name, 'изменён:', changes if changes else 'desugaring уже включён')
+          PY
+
       - name: Скачать зависимости
         run: flutter pub get
 
