@@ -18,6 +18,7 @@ class SessionResultScreen extends ConsumerStatefulWidget {
     required this.outcome,
     this.title,
     this.onRetry,
+    this.lootItems = const <String>[],
   });
 
   final WorldInfo world;
@@ -29,6 +30,10 @@ class SessionResultScreen extends ConsumerStatefulWidget {
 
   /// Повторить запуск. null — повторяется сессия спринта (по умолчанию).
   final VoidCallback? onRetry;
+
+  /// Найденные в рейде предметы (готовые строки для показа).
+  /// Пусто — секция не показывается.
+  final List<String> lootItems;
 
   @override
   ConsumerState<SessionResultScreen> createState() =>
@@ -176,6 +181,24 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            if (widget.lootItems.isNotEmpty) ...[
+              // Лут из рейда: что попало в сумку.
+              Text('Найдено в рейде', style: textTheme.titleSmall),
+              const SizedBox(height: 6),
+              for (final String item in widget.lootItems)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.inventory_2,
+                          color: Colors.amberAccent, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(item)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
             // Слова сессии
             Text('Слова сессии', style: textTheme.titleSmall),
             const SizedBox(height: 6),

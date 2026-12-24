@@ -8,6 +8,7 @@ import '../../../data/dialogs_village.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'dialog_quest_screen.dart';
+import 'raid_screen.dart';
 import 'shadow_screen.dart';
 import 'sniper_screen.dart';
 import 'word_eater_screen.dart';
@@ -111,6 +112,18 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
       SoftRoute<void>(
         builder: (BuildContext context) =>
             WordEaterScreen(world: widget.world, level: _level),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openRaid() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            RaidScreen(world: widget.world, level: _level),
       ),
     );
     if (mounted) {
@@ -271,6 +284,14 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                     done: false,
                     locked: false,
                     onTap: _openWordEater,
+                  ),
+                  _NodeCard(
+                    icon: Icons.inventory_2,
+                    title: 'Рейд за лутом',
+                    subtitle: 'Открывай сундуки и собирай лут · 8 комнат',
+                    done: false,
+                    locked: false,
+                    onTap: _openRaid,
                   ),
                   if (stars >= 1)
                     Padding(

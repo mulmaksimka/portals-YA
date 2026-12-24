@@ -84,6 +84,18 @@ class FakeProfileStore implements ProfileStore {
     shadowOn = value;
   }
 
+  final Set<String> _inventory = <String>{};
+
+  @override
+  List<String> get inventory => List.of(_inventory);
+
+  @override
+  Future<bool> addLootItem(String id) async {
+    if (_inventory.contains(id)) return false;
+    _inventory.add(id);
+    return true;
+  }
+
   final List<int> _dialogsDone = <int>[];
 
   @override
@@ -287,7 +299,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.9.2'), findsOneWidget);
+      expect(find.text('v0.10.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -657,6 +669,16 @@ void main() {
     expect(store.shadowOn, isFalse);
   });
 
+  test('Инвентарь: предмет добавляется один раз, повтор отклоняется', () async {
+    final store = ProfileStore(Hive.box('profile'));
+
+    expect(store.inventory, isEmpty);
+    expect(await store.addLootItem('torch'), isTrue);
+    expect(await store.addLootItem('torch'), isFalse);
+    expect(store.inventory, contains('torch'));
+    expect(store.inventory.length, 1);
+  });
+
   /// Находит на экране английское слово текущего тренировочного раунда.
   SprintWord? shownTrainingWord() {
     for (final SprintWord word in villageLevels[0].allWords) {
@@ -810,6 +832,90 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 1200));
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Рейд: сундук открывается, лут попадает в инвентарь',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Рейд за лутом'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.local_fire_department), findsNWidgets(3));
+
+      // Верный ответ: сундук открыт, выпал предмет.
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('1'), findsOneWidget);
+      expect(
+          find.textContaining(RegExp('обычный|редкий|легендарный')),
+          findsOneWidget);
+      expect(fake.inventory, isNotEmpty);
+
+      // Факелы не тронуты.
+      expect(find.byIcon(Icons.local_fire_department_outlined), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Рейд: неверный ответ гасит факел',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Рейд за лутом'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(wrongOption(tester, word!.ru)));
+      await tester.pump();
+      expect(find.byIcon(Icons.local_fire_department), findsNWidgets(2));
+      expect(find.byIcon(Icons.local_fire_department_outlined), findsOneWidget);
+      expect(fake.inventory, isEmpty);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Рейд: полное прохождение приводит к результату с лутом',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Рейд за лутом'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      for (int room = 0; room < 8; room++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'комната ${room + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+      }
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Рейд за лутом'), findsOneWidget);
+      expect(find.text('Найдено в рейде'), findsOneWidget);
+      expect(fake.coins, greaterThan(0));
+      expect(fake.trainingBestFor('raid', 1), 800);
     },
   );
 }

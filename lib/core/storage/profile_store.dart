@@ -84,6 +84,19 @@ class ProfileStore {
 
   Future<void> setShadowOn(bool value) => _box.put('shadowOn', value);
 
+  /// Инвентарь: id предметов лута из рейдов.
+  List<String> get inventory =>
+      (_box.get('inventory', defaultValue: <String>[]) as List).cast<String>();
+
+  /// Добавляет предмет лута в инвентарь. Возвращает false, если такой
+  /// предмет уже есть — рейд может обменять повтор на монеты.
+  Future<bool> addLootItem(String id) async {
+    final List<String> items = inventory;
+    if (items.contains(id)) return false;
+    await _box.put('inventory', <String>[...items, id]);
+    return true;
+  }
+
   Future<void> savePlacement(String level) async {
     await _box.put('placementDone', true);
     await _box.put('level', level);
