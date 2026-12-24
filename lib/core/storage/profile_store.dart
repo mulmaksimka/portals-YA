@@ -2,6 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'hive_profile_store.dart';
+
+// Экспорт Hive-реализации вместе с контрактом: игровые файлы и
+// тесты патчей второго асистента ожидают получить всё хранилище
+// (включая HiveProfileStore) из одного файла profile_store.dart.
+// Исправление CI-сборки V19: без экспорта тесты с
+// HiveProfileStore(box) не компилировались.
+export 'hive_profile_store.dart';
 import 'profile_keys.dart';
 import '../time/streaks.dart';
 
