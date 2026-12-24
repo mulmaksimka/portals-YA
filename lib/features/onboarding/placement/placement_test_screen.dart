@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../worlds/world_map_screen.dart';
+import '../../home/home_shell.dart';
 import 'placement_questions.dart';
 import 'placement_result_screen.dart';
 
@@ -70,7 +70,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
     );
     Navigator.of(context).pushReplacement(
       SoftRoute<void>(
-        builder: (BuildContext context) => const WorldMapScreen(),
+        builder: (BuildContext context) => const HomeShell(),
       ),
     );
   }

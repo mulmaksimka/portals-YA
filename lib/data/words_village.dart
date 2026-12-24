@@ -146,3 +146,81 @@ const villageLevels = <VillageLevelWords>[
     ],
   ),
 ];
+
+/// Темы слов для словаря. Каждому слову — своя тема:
+/// словарь вкладки группируется по темам.
+const Map<String, String> wordTopics = <String, String>{
+  // Животные
+  'cat': 'Животные',
+  'dog': 'Животные',
+  'horse': 'Животные',
+  'wolf': 'Животные',
+  'owl': 'Животные',
+  'bird': 'Животные',
+  'dragon': 'Животные',
+  // Природа
+  'tree': 'Природа',
+  'sun': 'Природа',
+  'rain': 'Природа',
+  'river': 'Природа',
+  'star': 'Природа',
+  'fire': 'Природа',
+  'forest': 'Природа',
+  'stone': 'Природа',
+  'night': 'Природа',
+  // Дом и вещи
+  'house': 'Дом и вещи',
+  'door': 'Дом и вещи',
+  'window': 'Дом и вещи',
+  'table': 'Дом и вещи',
+  'cup': 'Дом и вещи',
+  'book': 'Дом и вещи',
+  'key': 'Дом и вещи',
+  'lantern': 'Дом и вещи',
+  // Еда и напитки
+  'water': 'Еда и напитки',
+  'bread': 'Еда и напитки',
+  'milk': 'Еда и напитки',
+  'apple': 'Еда и напитки',
+  'honey': 'Еда и напитки',
+  // Приключения
+  'road': 'Приключения',
+  'path': 'Приключения',
+  'bridge': 'Приключения',
+  'cave': 'Приключения',
+  'boat': 'Приключения',
+  'map': 'Приключения',
+  'tower': 'Приключения',
+  'portal': 'Приключения',
+  'sword': 'Приключения',
+  'torch': 'Приключения',
+  'arrow': 'Приключения',
+  'shield': 'Приключения',
+  'gem': 'Приключения',
+  'gold': 'Приключения',
+  'wizard': 'Приключения',
+  'echo': 'Приключения',
+};
+
+/// Порядок тем для вкладки словаря.
+const List<String> wordTopicsOrder = <String>[
+  'Животные',
+  'Природа',
+  'Дом и вещи',
+  'Еда и напитки',
+  'Приключения',
+];
+
+/// Уникальные слова словаря (сессии повторяют чековые — дубликаты
+/// отбрасываются, сохраняется первое вхождение).
+List<SprintWord> get villageDictionaryWords {
+  final List<SprintWord> seen = <SprintWord>[];
+  for (final VillageLevelWords data in villageLevels) {
+    for (final SprintWord w in data.allWords) {
+      if (!seen.any((SprintWord s) => s.en == w.en)) {
+        seen.add(w);
+      }
+    }
+  }
+  return seen;
+}

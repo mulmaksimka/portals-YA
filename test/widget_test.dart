@@ -13,13 +13,16 @@ import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
+import 'package:portals/features/worlds/village/sniper_screen.dart';
 import 'package:portals/features/worlds/village/training_widgets.dart';
+import 'package:portals/features/dictionary/repeat_game_screen.dart';
 import 'package:portals/features/hero/hero_progress.dart';
 import 'package:portals/features/hero/hero_screen.dart';
 import 'package:portals/features/worlds/boss/boss_screen.dart';
 import 'package:portals/features/worlds/scout/scout_screen.dart';
 import 'package:portals/features/worlds/village/village_level_screen.dart';
 import 'package:portals/features/worlds/world_map_screen.dart';
+import 'package:portals/features/home/home_shell.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
 /// Фейковое хранилище профиля в памяти.
@@ -214,6 +217,40 @@ class FakeProfileStore implements ProfileStore {
     await markDialogDone(level);
   }
 
+  final List<String> _favorites = <String>[];
+
+  @override
+  List<String> get favorites => List.of(_favorites);
+
+  @override
+  Future<void> toggleFavorite(String en) async {
+    if (_favorites.contains(en)) {
+      _favorites.remove(en);
+    } else {
+      _favorites.add(en);
+    }
+  }
+
+  final List<String> _repeats = <String>[];
+
+  @override
+  List<String> get repeats => List.of(_repeats);
+
+  @override
+  Future<void> addRepeatWord(String en) async {
+    if (!_repeats.contains(en)) {
+      _repeats.add(en);
+    }
+  }
+
+  @override
+  Future<void> removeRepeatWord(String en) async {
+    _repeats.remove(en);
+  }
+
+  /// Сид для тестов: слова сразу в повторении.
+  void seedRepeats(List<String> words) => _repeats.addAll(words);
+
   @override
   List<String> legendaryWords = <String>[];
 
@@ -393,7 +430,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.13.0'), findsOneWidget);
+      expect(find.text('v0.15.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -878,6 +915,26 @@ void main() {
     throw StateError('Неверный вариант не найден');
   }
 
+  /// Тапает по мишени снайпера, когда её центр на экране: с wrap-around
+  /// мишени уходят за край — ждём их возвращения (до 20 тиков).
+  Future<void> tapVisibleSniperTarget(WidgetTester tester, String text) async {
+    final Rect screen = tester.getRect(find.byType(SniperScreen));
+    for (int i = 0; i < 20; i++) {
+      final Finder f = find.text(text);
+      if (f.evaluate().isNotEmpty) {
+        final Offset center = tester.getCenter(f.first);
+        if (center.dx > screen.left && center.dx < screen.right) {
+          await tester.tap(f.first);
+          await tester.pump();
+          return;
+        }
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+    }
+    fail('снайпер: мишень «$text» не появилась на экране');
+  }
+
   Future<void> pumpVillage(WidgetTester tester, FakeProfileStore fake) async {
     // Увеличиваем тестовый экран: карточек тренировок теперь семь, и без
     // этого нижние не строятся (ListView ленивый) — find и tap их не видят.
@@ -910,8 +967,7 @@ void main() {
       for (int round = 0; round < 10; round++) {
         final SprintWord? word = shownTrainingWord();
         expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
-        await tester.tap(find.text(word!.ru));
-        await tester.pump();
+        await tapVisibleSniperTarget(tester, word!.ru);
         await tester.pump(const Duration(milliseconds: 1200));
         await tester.pump();
       }
@@ -1013,24 +1069,28 @@ void main() {
   );
 
   testWidgets(
-    'Рейд: сундук открывается, лут попадает в инвентарь',
+    'Подземелье: враг повержен, лут попадает в инвентарь',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await pumpVillage(tester, fake);
 
-      await tester.tap(find.text('Рейд за лутом'));
+      await tester.tap(find.text('Подземелье'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
 
       expect(find.byIcon(Icons.local_fire_department), findsNWidgets(3));
+      expect(find.text('Враг 1 из 8'), findsOneWidget);
 
-      // Верный ответ: сундук открыт, выпал предмет.
+      // Верный ответ: враг повержен, выпал предмет.
       final SprintWord? word = shownTrainingWord();
       expect(word, isNotNull);
       await tester.tap(find.text(word!.ru));
       await tester.pump();
       await tester.pump();
       expect(find.text('1'), findsOneWidget);
+      expect(
+          find.textContaining(RegExp('повержен')),
+          findsOneWidget);
       expect(
           find.textContaining(RegExp('обычный|редкий|легендарный')),
           findsOneWidget);
@@ -1045,12 +1105,12 @@ void main() {
   );
 
   testWidgets(
-    'Рейд: неверный ответ гасит факел',
+    'Подземелье: враг контратакует, факел гаснет',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await pumpVillage(tester, fake);
 
-      await tester.tap(find.text('Рейд за лутом'));
+      await tester.tap(find.text('Подземелье'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
 
@@ -1068,12 +1128,50 @@ void main() {
   );
 
   testWidgets(
-    'Рейд: полное прохождение приводит к результату с лутом',
+    'Подземелье: полное прохождение повергает босса с редкими словами',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await pumpVillage(tester, fake);
 
-      await tester.tap(find.text('Рейд за лутом'));
+      await tester.tap(find.text('Подземелье'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      // Восемь врагов + раунды босса: отвечаем верно, пока не придёт
+      // экран результата.
+      for (int step = 0;
+          step < 12 &&
+              find.text('Трофеи подземелья').evaluate().isEmpty;
+          step++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'шаг ${step + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+      }
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Трофеи подземелья'), findsOneWidget);
+      // За 8 врагов по 100 + 300 за босса.
+      expect(fake.trainingBestFor('raid', 1), 1100);
+      // Легендарный предмет от босса попал в награду.
+      expect(
+          find.textContaining(RegExp('легендарный')),
+          findsWidgets);
+      expect(fake.coins, greaterThan(150));
+    },
+  );
+
+  testWidgets(
+    'Подземелье: если босс устоял — победы и бонуса нет',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Подземелье'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
 
@@ -1089,10 +1187,205 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
 
-      expect(find.text('Рейд за лутом'), findsOneWidget);
-      expect(find.text('Найдено в рейде'), findsOneWidget);
-      expect(fake.coins, greaterThan(0));
+      // Все три щита босса — неверными ответами: факелы кончатся,
+      // подземелье прервано без легендарного бонуса.
+      for (int shield = 0; shield < 3; shield++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'щит ${shield + 1}: нет слова');
+        await tester.tap(find.text(wrongOption(tester, word!.ru)));
+        await tester.pump();
+        expect(find.byIcon(Icons.local_fire_department),
+            findsNWidgets(2 - shield));
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+      }
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Трофеи подземелья'), findsOneWidget);
+      // Только за восемь врагов, без 300 за босса.
       expect(fake.trainingBestFor('raid', 1), 800);
+    },
+  );
+
+  Future<void> pumpHome(WidgetTester tester, FakeProfileStore fake) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        child: const MaterialApp(home: HomeShell()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets(
+    'Навигация: пять вкладок, профиль — центральная',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpHome(tester, fake);
+
+      // Все пять пунктов панели на месте.
+      expect(find.text('Миры'), findsOneWidget);
+      expect(find.text('Социальная'), findsOneWidget);
+      expect(find.text('Словарь'), findsOneWidget);
+      expect(find.text('Настройки'), findsOneWidget);
+      expect(find.byTooltip('Профиль'), findsOneWidget);
+
+      // Социальная: таблица лидеров.
+      await tester.tap(find.byIcon(Icons.people_alt_outlined));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Таблица лидеров'), findsOneWidget);
+
+      // Профиль — центральная вкладка.
+      await tester.tap(find.byTooltip('Профиль'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Профиль'), findsWidgets);
+      expect(find.textContaining('звание'), findsOneWidget);
+
+      // Инвентарь ниже по странице — прокручиваем до него.
+      await tester.dragUntilVisible(
+        find.text('Инвентарь'),
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Инвентарь'), findsOneWidget);
+      expect(find.textContaining('Сумка пуста'), findsOneWidget);
+
+      // Настройки: переключатель звука живой.
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Звуки игры'), findsOneWidget);
+      final bool before = fake.soundOn;
+      await tester.tap(find.text('Звуки игры'));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.soundOn, !before);
+    },
+  );
+
+  testWidgets(
+    'Словарь: вкладка, темы, избранное и повторение',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpHome(tester, fake);
+
+      // Нижняя навигация: пять вкладок.
+      expect(find.text('Миры'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.menu_book_outlined));
+      await tester.pump();
+      await tester.pump();
+
+      // Слова сгруппированы по темам.
+      expect(find.text('Животные'), findsOneWidget);
+      expect(find.text('cat — кот'), findsOneWidget);
+      expect(find.text('Природа'), findsOneWidget);
+
+      // Звёздочка: первое слово (cat) попадает в избранное.
+      await tester.tap(find.byIcon(Icons.star_border).first);
+      await tester.pump();
+      await tester.pump();
+      expect(fake.favorites, contains('cat'));
+
+      // Закладка: то же слово уходит в повторение.
+      await tester.tap(find.byIcon(Icons.bookmark_add).first);
+      await tester.pump();
+      await tester.pump();
+      expect(fake.repeats, contains('cat'));
+
+      // Вкладка «Повторение»: слово на месте, кнопка мини-игры видна.
+      await tester.tap(find.text('Повторение'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Мини-игра на повторение'), findsOneWidget);
+      expect(find.text('cat — кот'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Повторение: после урока слова добавляются кнопкой',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      tester.view.physicalSize = const Size(1200, 5200);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: MaterialApp(
+            home: SessionResultScreen(
+              world: worlds.first,
+              title: 'Урок 1',
+              outcome: const SessionOutcome(
+                level: 1,
+                session: 1,
+                isCheck: true,
+                score: 60,
+                previousBest: 40,
+                correctCount: 4,
+                totalCount: 5,
+                bestCombo: 3,
+                coins: 30,
+                xp: 20,
+                stars: 3,
+                rounds: [
+                  RoundLog(en: 'cat', ru: 'кот', isNew: true, correct: true),
+                  RoundLog(
+                      en: 'dog', ru: 'собака', isNew: false, correct: false),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.text('Добавить слова в повторение'));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.repeats, contains('cat'));
+      expect(fake.repeats, contains('dog'));
+      expect(find.text('Слова добавлены в повторение'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Мини-игра: раунды из отложенных слов, счёт SM-2 растёт',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.seedRepeats(['cat', 'dog']);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: MaterialApp(
+            home: RepeatGameScreen(world: worlds.first, random: Random(7)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Слово 1 из 2'), findsOneWidget);
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+      expect(fake.scoutStats[word.en]!['n'], 1);
     },
   );
 

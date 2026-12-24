@@ -175,6 +175,38 @@ class ProfileStore {
     return today - bossDoneDay >= 7;
   }
 
+  /// Избранные слова (en) — помечаются звёздочкой в словаре.
+  List<String> get favorites =>
+      (_box.get('favorites', defaultValue: <String>[]) as List).cast<String>();
+
+  Future<void> toggleFavorite(String en) async {
+    final List<String> favs = favorites;
+    if (favs.contains(en)) {
+      await _box.put('favorites',
+          favs.where((String w) => w != en).toList());
+    } else {
+      await _box.put('favorites', <String>[...favs, en]);
+    }
+  }
+
+  /// Слова, отложенные «на повторение» после урока.
+  List<String> get repeats =>
+      (_box.get('repeats', defaultValue: <String>[]) as List).cast<String>();
+
+  Future<void> addRepeatWord(String en) async {
+    if (!repeats.contains(en)) {
+      await _box.put('repeats', <String>[...repeats, en]);
+    }
+  }
+
+  Future<void> removeRepeatWord(String en) async {
+    final List<String> r = repeats;
+    if (r.contains(en)) {
+      await _box.put(
+          'repeats', r.where((String w) => w != en).toList());
+    }
+  }
+
   // ---------- Разведка: интервальное повторение (SM-2) ----------
 
   /// Статистика разведки по каждому слову: n — серия успехов,

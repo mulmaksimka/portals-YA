@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dictionary/dictionary_service.dart';
+import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/ui/soft_route.dart';
@@ -70,6 +71,22 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
 
   bool get _isRecord =>
       widget.outcome.score > widget.outcome.previousBest;
+
+  bool _addedToRepeats = false;
+
+  Future<void> _addWordsToRepeats() async {
+    final ProfileStore store = ref.read(profileStoreProvider);
+    for (final RoundLog log in _uniqueWords()) {
+      await store.addRepeatWord(log.en);
+    }
+    if (!mounted) return;
+    setState(() => _addedToRepeats = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Слова добавлены в повторение — вкладка «Словарь»'),
+      ),
+    );
+  }
 
   double get _accuracy => widget.outcome.totalCount == 0
       ? 0
@@ -207,7 +224,39 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
             Text('Слова сессии', style: textTheme.titleSmall),
             const SizedBox(height: 6),
             ..._buildWordRows(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            // Кнопка отложить слова «на повторение» — попадают в
+            // словарь, вкладку «Повторение», и участвуют в мини-игре.
+            if (_addedToRepeats)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.bookmark,
+                        color: AppTheme.portalTeal, size: 20),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text('Слова добавлены в повторение',
+                          style: textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.portalTeal)),
+                    ),
+                  ],
+                ),
+              )
+            else if (_uniqueWords().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.bookmark_add),
+                    label: const Text('Добавить слова в повторение'),
+                    onPressed: _addWordsToRepeats,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(

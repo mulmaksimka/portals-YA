@@ -7,7 +7,7 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../../core/version.dart';
-import '../worlds/world_map_screen.dart';
+import '../home/home_shell.dart';
 import 'onboarding_intro_screen.dart';
 
 /// Стартовая заставка: короткая сцена с названием игры, затем переход
@@ -43,7 +43,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     Navigator.of(context).pushReplacement(
       SoftRoute<void>(
         builder: (BuildContext context) =>
-            done ? const WorldMapScreen() : const OnboardingIntroScreen(),
+            done ? const HomeShell() : const OnboardingIntroScreen(),
       ),
     );
   }

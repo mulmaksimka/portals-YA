@@ -17,7 +17,8 @@ import 'training_widgets.dart';
 /// «Снайпер» — тренировка на точность и реакцию.
 ///
 /// Английское слово появляется в прицеле, а три перевода-мишени
-/// качаются на трёх дорожках под ним. Попади в верный перевод,
+/// быстро проносятся по трём дорожкам: каждая уходит за край экрана
+/// и возвращается с другой стороны. Попади в верный перевод,
 /// пока мишень не ушла: чем быстрее выстрел — тем больше бонус.
 class SniperScreen extends ConsumerStatefulWidget {
   const SniperScreen({
@@ -41,8 +42,8 @@ class SniperScreen extends ConsumerStatefulWidget {
 
 class _SniperScreenState extends ConsumerState<SniperScreen>
     with SingleTickerProviderStateMixin {
-  /// Мишень висит на дорожке 8 секунд, потом «уходит» — промах.
-  static const int _roundMs = 8000;
+  /// Мишень висит на дорожке 6 секунд, потом «уходит» — промах.
+  static const int _roundMs = 6000;
 
   late final List<TrainingRound> _rounds;
 
@@ -73,7 +74,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     );
     _sway = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 1500),
     )..repeat();
     _startRound();
   }
@@ -241,9 +242,10 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     final TrainingRound round = _rounds[_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    // Мишени качаются по дорожкам в противофазе, чтобы по ним было
-    // сложнее «попасть».
-    const List<double> directions = <double>[1.0, -1.0, 0.5];
+    // Мишени несутся по дорожкам в противофазе: каждая уходит
+    // за край экрана и возвращается с другой стороны (обёртка).
+    const List<double> directions = <double>[1.0, -1.0, 1.0];
+    const List<double> phases = <double>[0.0, 0.4, 0.8];
     const List<double> lanes = <double>[-0.75, 0.0, 0.75];
 
     return Scaffold(
@@ -293,8 +295,15 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
                         children: [
                           for (int i = 0; i < round.options.length; i++)
                             Align(
+                              // Фаза мишени: (значение качания + сдвиг) по модулю 1.
+                              // При обратном направлении фаза зеркалится, чтобы
+                              // мишень шла справа налево через весь диапазон.
                               alignment: Alignment(
-                                0.45 * (2 * _sway.value - 1) * directions[i],
+                                -1.8 +
+                                    3.6 *
+                                        (directions[i] < 0
+                                            ? 1.0 - ((_sway.value + phases[i]) % 1.0)
+                                            : ((_sway.value + phases[i]) % 1.0)),
                                 lanes[i],
                               ),
                               child: SizedBox(

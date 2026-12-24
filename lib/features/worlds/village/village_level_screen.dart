@@ -287,8 +287,8 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                   ),
                   _NodeCard(
                     icon: Icons.inventory_2,
-                    title: 'Рейд за лутом',
-                    subtitle: 'Открывай сундуки и собирай лут · 8 комнат',
+                    title: 'Подземелье',
+                    subtitle: 'Одолей врагов и собирай лут · 8 комнат + босс из редких слов',
                     done: false,
                     locked: false,
                     onTap: _openRaid,

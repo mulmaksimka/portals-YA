@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../worlds/world_map_screen.dart';
+import '../../home/home_shell.dart';
 
 /// Экран результата: показывает вычисленный уровень,
 /// сохраняет его и открывает путь на карту миров.
@@ -107,7 +107,7 @@ class _PlacementResultScreenState extends ConsumerState<PlacementResultScreen> {
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
                       SoftRoute<void>(
-                        builder: (BuildContext context) => const WorldMapScreen(),
+                        builder: (BuildContext context) => const HomeShell(),
                       ),
                     );
                   },
