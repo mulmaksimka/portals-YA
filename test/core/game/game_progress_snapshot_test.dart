@@ -404,7 +404,8 @@ void main() {
     final snapshot = GameProgressSnapshot.fromMap(raw)!;
 
     (raw['completedLessonIds'] as List<String>).add('hacked');
-    (raw['dailyGoal'] as Map<String, Object?>)['lessonIds']
+    ((raw['dailyGoal'] as Map<String, Object?>)['lessonIds']
+            as List<String>)
         .add('hacked');
     (raw['dailyGoal'] as Map<String, Object?>)['futureGoalField'] =
         'hacked';
@@ -441,7 +442,8 @@ void main() {
     final Map<String, Object?> first = snapshot.toMap();
 
     first['xp'] = 999;
-    (first['dailyGoal'] as Map<String, Object?>)['lessonIds']
+    ((first['dailyGoal'] as Map<String, Object?>)['lessonIds']
+            as List<String>)
         .add('hacked');
     (first['futureFeature'] as Map<String, Object?>)['enabled'] =
         false;
