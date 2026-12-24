@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'hive_profile_store.dart';
+import 'profile_keys.dart';
 import '../time/streaks.dart';
 
 /// Контракт хранилища профиля игрока (этап 3): результат входного
@@ -106,10 +107,38 @@ abstract class ProfileStore {
     required int xp,
     int? epochDay,
   });
+
+  // ---------- Универсальное хранилище (файлы №12–13 патча) ----------
+  /// Читает значение по внутреннему ключу.
+  ///
+  /// Используется игровыми подсистемами (планировщик повторений,
+  /// сервис наград), которым требуется хранить собственную структуру
+  /// данных. Для обычных полей лучше применять типизированные методы
+  /// ProfileStore.
+  Object? rawValue(String key);
+
+  /// Записывает значение по внутреннему ключу.
+  Future<void> setRawValue(String key, Object? value);
+
+  // ---------- Очередь повторений ----------
+  /// Добавляет слова в очередь повторений (без дублей).
+  Future<void> enqueueForReview(List<String> wordIds);
+
+  /// Убирает слово из очереди повторений.
+  Future<void> removeFromReviewQueue(String wordId);
+
+  // ---------- Начисление ресурсов (сервис наград) ----------
+  /// Добавляет монеты и возвращает новое значение. Отрицательные
+  /// значения запрещены: бросает ArgumentError.
+  Future<int> addCoins(int amount);
+
+  /// Добавляет опыт и возвращает новое значение. Отрицательные
+  /// значения запрещены: бросает ArgumentError.
+  Future<int> addXp(int amount);
 }
 
 /// Провайдер профиля: приложение получает HiveProfileStore, тесты
 /// подставляют свою реализацию через overrideWithValue.
 final profileStoreProvider = Provider<ProfileStore>((ref) {
-  return HiveProfileStore(Hive.box('profile'));
+  return HiveProfileStore(Hive.box(ProfileKeys.profileBoxName));
 });

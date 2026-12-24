@@ -376,6 +376,55 @@ class FakeProfileStore implements ProfileStore {
     }
     touchStreak();
   }
+
+  // ---------- Универсальное хранилище, очередь повторений, награды ----------
+  final Map<String, Object?> _raw = <String, Object?>{};
+
+  @override
+  Object? rawValue(String key) => _raw[key];
+
+  @override
+  Future<void> setRawValue(String key, Object? value) async {
+    _raw[key] = value;
+  }
+
+  final List<String> _reviewQueue = <String>[];
+
+  @override
+  Future<void> enqueueForReview(List<String> wordIds) async {
+    for (final String raw in wordIds) {
+      final String id = raw.trim();
+      if (id.isNotEmpty && !_reviewQueue.contains(id)) {
+        _reviewQueue.add(id);
+      }
+    }
+  }
+
+  @override
+  Future<void> removeFromReviewQueue(String wordId) async {
+    _reviewQueue.remove(wordId);
+  }
+
+  /// Текущая очередь повторений — для проверок в тестах.
+  List<String> get reviewQueue => List.of(_reviewQueue);
+
+  @override
+  Future<int> addCoins(int amount) async {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'Не может быть отрицательным');
+    }
+    coins += amount;
+    return coins;
+  }
+
+  @override
+  Future<int> addXp(int amount) async {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'Не может быть отрицательным');
+    }
+    xp += amount;
+    return xp;
+  }
 }
 
 void main() {
@@ -476,7 +525,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.5'), findsOneWidget);
+      expect(find.text('v0.19.7'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));

@@ -1,0 +1,111 @@
+/// Централизованные ключи локального профиля Portals ENG.
+///
+/// Идея из файла №9 патча второго асистента: все ключи хранилища
+/// живут в одном месте, и игровые экраны никогда не пишут в базу
+/// напрямую. Интегрировано под фактические ключи проекта.
+///
+/// ВАЖНО. Не переименовывать существующие ключи без отдельной
+/// миграции: сохранённые данные пользователя привязаны к этим строкам.
+///
+/// Отличия от исходного патча: патч предлагал ключи `placementLevel`,
+/// `experience`, `energy`, `lastVisitDay` (строка YYYY-MM-DD),
+/// `learnedWords`, `reviewQueue`, `completedLessons`,
+/// `completedQuests`, `settings` и `currentWorld`. В проекте уже
+/// используются `level` + `placementDone`, `xp`, `streakLastDay`
+/// (номер суток через CalendarPolicy) и составные ключи уровней.
+/// Подменять их патч-строками нельзя — это потеря прогресса игроков,
+/// поэтому здесь закреплены фактические ключи проекта.
+const String profileBoxName = 'profile';
+
+abstract final class ProfileKeys {
+  // ---------- Схема ----------
+  /// Версия схемы профиля (миграция v3, CalendarPolicy).
+  static const String schemaVersion = 'schemaVersion';
+
+  // ---------- Входной тест и уровень ----------
+  static const String placementDone = 'placementDone';
+  static const String level = 'level';
+
+  // ---------- Ресурсы ----------
+  static const String coins = 'coins';
+  static const String xp = 'xp';
+
+  // ---------- Настройки ----------
+  static const String soundOn = 'soundOn';
+  static const String voiceOn = 'voiceOn';
+  static const String shadowOn = 'shadowOn';
+
+  // ---------- Диалоговые квесты ----------
+  /// Список номеров уровней с пройденными диалогами.
+  static const String dialogDone = 'dialogDone';
+
+  // ---------- Легендарные слова ----------
+  static const String legendary = 'legendary';
+
+  // ---------- Прогресс уровней ----------
+  /// Пройдено сессий на уровне: `lvl{N}_done`.
+  static String levelDone(int level) => 'lvl${level}_done';
+
+  /// Лучшие звёзды уровня: `lvl{N}_stars`.
+  static String levelStars(int level) => 'lvl${level}_stars';
+
+  /// Лучший результат сессии: `best_lvl{N}_s{S}`.
+  static String bestScore(int level, int session) =>
+      'best_lvl${level}_s$session';
+
+  /// Рекорд тренировки: `train_{mode}_lvl{N}`.
+  static String trainingBest(String mode, int level) =>
+      'train_${mode}_lvl$level';
+
+  // ---------- Стрик ----------
+  /// Дни считаются по локальному календарю (CalendarPolicy.streakDay,
+  /// решение владельца 24.12.2026, вариант Б).
+  static const String streakCurrent = 'streakCurrent';
+  static const String streakBest = 'streakBest';
+  /// Номер локального календарного дня последней тренировки.
+  static const String streakLastDay = 'streakLastDay';
+
+  // ---------- Ежедневное напоминание ----------
+  static const String reminderOn = 'reminderOn';
+  static const String reminderHour = 'reminderHour';
+  static const String reminderMinute = 'reminderMinute';
+
+  // ---------- Инвентарь ----------
+  static const String inventory = 'inventory';
+
+  // ---------- Словарные пометки ----------
+  static const String favorites = 'favorites';
+  static const String repeats = 'repeats';
+
+  // ---------- Разведка (SM-2) ----------
+  /// Карта слово → {n, ef, iv, due}; дни — UTC (CalendarPolicy.reviewDay).
+  static const String scout = 'scout';
+
+  // ---------- Босс ----------
+  /// Номер UTC-дня последней победы над боссом.
+  static const String bossDoneDay = 'bossDoneDay';
+
+  // ---------- Планировщик повторений (файл №12 патча) ----------
+  /// Карта слово → ReviewCard.toMap(); дни — UTC (CalendarPolicy.reviewDay).
+  static const String reviewCards = 'reviewCards';
+
+  /// Очередь слов, которые нужно повторить (ведёт ReviewScheduler).
+  static const String reviewQueue = 'reviewQueue';
+
+  // ---------- Награды (файл №13 патча) ----------
+  /// Обработанные eventId — защита от повторного начисления наград.
+  static const String processedRewardEvents = 'processedRewardEvents';
+}
+
+/// Ошибка операции с профилем.
+///
+/// Используется сервисами (файлы №13–16 патча) для валидации данных,
+/// например отрицательных начислений.
+class ProfileStoreException implements Exception {
+  const ProfileStoreException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ProfileStoreException: $message';
+}

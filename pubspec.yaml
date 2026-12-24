@@ -1,7 +1,7 @@
 name: portals
 description: Portals — геймифицированный курс английского языка от A1 до C1.
 publish_to: 'none'
-version: 0.19.5+32
+version: 0.19.7+34
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
