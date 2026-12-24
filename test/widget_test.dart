@@ -9,7 +9,9 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
 import 'package:portals/core/speech/speech_service.dart';
+import 'package:portals/core/storage/profile_migrations.dart';
 import 'package:portals/core/storage/profile_store.dart';
+import 'package:portals/core/time/game_days.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
@@ -430,7 +432,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.15.0'), findsOneWidget);
+      expect(find.text('v0.16.1'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -1424,6 +1426,67 @@ void main() {
       expect(store.scoutStats['cat']!['due'], today + 1);
     },
   );
+
+  test(
+    'Разведка: старые долги первыми, новые слова — после них',
+    () async {
+      final store = ProfileStore(Hive.box('profile'));
+      final DateTime now = DateTime.utc(2026, 12, 24, 12);
+
+      // Вода: отвечали 10 дней назад (интервал 1 — давний долг).
+      await store.scoutAnswer(
+          'water', correct: true, now: now.subtract(const Duration(days: 10)));
+      // Ключ: отвечали 4 дня назад — долг посвежее.
+      await store.scoutAnswer(
+          'key', correct: true, now: now.subtract(const Duration(days: 4)));
+
+      final List<String> due = store.scoutDueWords(
+        pool: const <String>['key', 'water', 'bread'],
+        now: now,
+      );
+      // Вода — самый старый долг, ключ — посвежее, хлеб — новое слово.
+      expect(due, <String>['water', 'key', 'bread']);
+    },
+  );
+
+  test('Единое правило дней: сутки считаются по UTC, не по местному времени', () {
+    // За минуту до полуночи UTC и сразу после — соседние дни.
+    expect(
+      dayIndexUtc(DateTime.utc(2026, 12, 24, 23, 59)) + 1,
+      dayIndexUtc(DateTime.utc(2026, 12, 25, 0, 1)),
+    );
+    // Местная полночь в Самаре (+04:00) — это 20:00 UTC, сутки ещё
+    // не сменились: граница дня не совпадает с местной полуночью.
+    expect(
+      dayIndexUtc(DateTime.parse('2026-12-25T00:30:00+04:00')),
+      dayIndexUtc(DateTime.parse('2026-12-24T23:30:00+04:00')),
+    );
+  });
+
+  test('Миграция: старый профиль сохраняется, версия схемы проставляется', () async {
+    final Box legacy = await Hive.openBox('migration');
+    if (legacy.isOpen) await legacy.clear();
+    // Имитируем профиль из старой сборки: ключи без метки версии.
+    await legacy.put('level', 'A2');
+    await legacy.put('coins', 700);
+    await legacy.put('xp', 1234);
+    await legacy.put('lvl2_done', 2);
+    await legacy.put('best_lvl2_s1', 840);
+    await legacy.put('legendary', <String>['raven']);
+    await legacy.put('dialogDone', <int>[2]);
+
+    await migrateProfileBox(legacy);
+
+    expect(legacy.get('level'), 'A2');
+    expect(legacy.get('coins'), 700);
+    expect(legacy.get('xp'), 1234);
+    expect(legacy.get('lvl2_done'), 2);
+    expect(legacy.get('best_lvl2_s1'), 840);
+    expect((legacy.get('legendary') as List).cast<String>(), <String>['raven']);
+    expect(legacy.get('schemaVersion'), kProfileSchemaVersion);
+    await legacy.clear();
+    await legacy.close();
+  });
 
   testWidgets(
     'Разведка: карточка на карте миров ведёт к повторению',

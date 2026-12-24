@@ -6,8 +6,30 @@ import '../../core/version.dart';
 
 /// Настройки: звук, озвучка слов, вибро-режим тени, гайд,
 /// аккаунт и сведения о приложении.
-class SettingsScreen extends ConsumerWidget {
+///
+/// Тумблеры держат собственное состояние (плюс сразу записывают в Hive):
+/// ProfileStore не уведомляет о изменениях, поэтому экран перерисовывает
+/// себя сам через setState — иначе переключатель визуально не двигался.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _soundOn = true;
+  bool _voiceOn = true;
+  bool _shadowOn = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final ProfileStore store = ref.read(profileStoreProvider);
+    _soundOn = store.soundOn;
+    _voiceOn = store.voiceOn;
+    _shadowOn = store.shadowOn;
+  }
 
   Future<void> _showGuide(BuildContext context) async {
     await showDialog<void>(
@@ -38,8 +60,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ProfileStore store = ref.watch(profileStoreProvider);
+  Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -49,23 +70,29 @@ class SettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
           children: [
             SwitchListTile(
-              value: store.soundOn,
-              onChanged: (bool value) =>
-                  ref.read(profileStoreProvider).setSoundOn(value),
+              value: _soundOn,
+              onChanged: (bool value) {
+                setState(() => _soundOn = value);
+                ref.read(profileStoreProvider).setSoundOn(value);
+              },
               secondary: const Icon(Icons.volume_up_outlined),
               title: const Text('Звуки игры'),
             ),
             SwitchListTile(
-              value: store.voiceOn,
-              onChanged: (bool value) =>
-                  ref.read(profileStoreProvider).setVoiceOn(value),
+              value: _voiceOn,
+              onChanged: (bool value) {
+                setState(() => _voiceOn = value);
+                ref.read(profileStoreProvider).setVoiceOn(value);
+              },
               secondary: const Icon(Icons.record_voice_over_outlined),
               title: const Text('Озвучка слов'),
             ),
             SwitchListTile(
-              value: store.shadowOn,
-              onChanged: (bool value) =>
-                  ref.read(profileStoreProvider).setShadowOn(value),
+              value: _shadowOn,
+              onChanged: (bool value) {
+                setState(() => _shadowOn = value);
+                ref.read(profileStoreProvider).setShadowOn(value);
+              },
               secondary: const Icon(Icons.nightlight_outlined),
               title: const Text('Тень страха'),
               subtitle: const Text('Страшный режим тренировки'),

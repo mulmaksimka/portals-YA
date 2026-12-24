@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../time/game_days.dart';
+
 /// Хранилище профиля игрока: результат входного теста, прогресс
 /// по уровням Деревни новичков, монеты, опыт и легендарные слова.
 /// Данные хранятся локально, в Hive.
@@ -45,15 +47,21 @@ class ProfileStore {
   }
 
   /// Награда за первый полный диалог уровня. Повтор — без награды.
+  /// Все изменения записываются одной операцией (putAll): сбой в
+  /// середине не оставит монеты без отметки о диалоге.
   Future<void> awardDialog(
     int level, {
     required int coins,
     required int xp,
   }) async {
     if (isDialogDone(level)) return;
-    await _box.put('coins', this.coins + coins);
-    await _box.put('xp', this.xp + xp);
-    await markDialogDone(level);
+    final List<int> done =
+        (_box.get('dialogDone', defaultValue: <int>[]) as List).cast<int>();
+    await _box.putAll(<String, dynamic>{
+      'coins': this.coins + coins,
+      'xp': this.xp + xp,
+      'dialogDone': <int>[...done, level],
+    });
   }
 
   /// Легендарные слова из сундуков — на английском.
@@ -98,8 +106,12 @@ class ProfileStore {
   }
 
   Future<void> savePlacement(String level) async {
-    await _box.put('placementDone', true);
-    await _box.put('level', level);
+    // Признак и уровень записываются атомарно — иначе сбой между
+    // двумя записями мог оставить «тест пройден» без результата.
+    await _box.putAll(<String, dynamic>{
+      'placementDone': true,
+      'level': level,
+    });
   }
 
   /// Пока тест можно перепройти сколько угодно раз.
@@ -114,7 +126,8 @@ class ProfileStore {
   }
 
   /// Сохраняет итог сессии или чека: очки, монеты, опыт, звёзды,
-  /// личный рекорд и найденное легендарное слово.
+  /// личный рекорд и найденное легендарное слово. Всё записывается
+  /// одной операцией putAll: сбой в середине не оставит полусделанного.
   Future<void> saveLevelResult({
     required int level,
     required int session,
@@ -125,29 +138,31 @@ class ProfileStore {
     required int stars,
     required String? legendaryWord,
   }) async {
-    await _box.put('coins', coins + earnedCoins);
-    await _box.put('xp', xp + earnedXp);
+    final Map<String, dynamic> updates = <String, dynamic>{
+      'coins': coins + earnedCoins,
+      'xp': xp + earnedXp,
+    };
 
-    final String bestKey = 'best_lvl${level}_s$session';
-    final int currentBest = bestScoreFor(level, session);
-    if (score > currentBest) {
-      await _box.put(bestKey, score);
+    if (score > bestScoreFor(level, session)) {
+      updates['best_lvl${level}_s$session'] = score;
     }
 
     if (isCheck) {
-      await _box.put('lvl${level}_stars', max(starsFor(level), stars));
-    } else {
-      await markSessionDone(level, session);
+      updates['lvl${level}_stars'] = max(starsFor(level), stars);
+    } else if (session > sessionsDoneFor(level)) {
+      updates['lvl${level}_done'] = session;
     }
 
     final List<String> legendary = legendaryWords;
     if (legendaryWord != null && !legendary.contains(legendaryWord)) {
-      await _box.put('legendary', <String>[...legendary, legendaryWord]);
+      updates['legendary'] = <String>[...legendary, legendaryWord];
     }
+
+    await _box.putAll(updates);
   }
 
   /// Итог тренировки: монеты, опыт и рекорд — без продвижения
-  /// по сессиям и звёздам уровня.
+  /// по сессиям и звёздам уровня. Атомарно, одной операцией.
   Future<void> saveTrainingResult({
     required String mode,
     required int level,
@@ -155,23 +170,24 @@ class ProfileStore {
     required int earnedCoins,
     required int earnedXp,
   }) async {
-    await _box.put('coins', coins + earnedCoins);
-    await _box.put('xp', xp + earnedXp);
-    final String bestKey = 'train_${mode}_lvl$level';
+    final Map<String, dynamic> updates = <String, dynamic>{
+      'coins': coins + earnedCoins,
+      'xp': xp + earnedXp,
+    };
     if (score > trainingBestFor(mode, level)) {
-      await _box.put(bestKey, score);
+      updates['train_${mode}_lvl$level'] = score;
     }
+    await _box.putAll(updates);
   }
 
   /// День (эпоха), когда босс был побеждён в последний раз.
-  /// 0 — босс ещё не побеждён.
+  /// 0 — босс ещё не побеждён. Дни считаются по UTC — см. game_days.dart.
   int get bossDoneDay => _box.get('bossDoneDay', defaultValue: 0) as int;
 
   /// Босс доступен? Раз в неделю: со дня прошлой победы должно пройти
-  /// не меньше 7 дней. [now] можно подменить в тестах.
+  /// не меньше 7 дней. Дни — по UTC. [now] можно подменить в тестах.
   bool isBossReady({DateTime? now}) {
-    final DateTime at = now ?? DateTime.now();
-    final int today = at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final int today = dayIndexUtc(now ?? DateTime.now());
     return today - bossDoneDay >= 7;
   }
 
@@ -229,9 +245,7 @@ class ProfileStore {
     required bool correct,
     DateTime? now,
   }) async {
-    final DateTime at = now ?? DateTime.now();
-    final int today =
-        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final int today = dayIndexUtc(now ?? DateTime.now());
     final Map<String, Map<String, num>> stats = scoutStats;
     final Map<String, num> prev = stats[en] ??
         <String, num>{'n': 0, 'ef': 2.5, 'iv': 0, 'due': 0};
@@ -268,35 +282,37 @@ class ProfileStore {
     DateTime? now,
     int limit = 8,
   }) {
-    final DateTime at = now ?? DateTime.now();
-    final int today =
-        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final int today = dayIndexUtc(now ?? DateTime.now());
     final Map<String, Map<String, num>> stats = scoutStats;
     final List<String> due = <String>[
       for (final String en in pool)
         if (!stats.containsKey(en) || stats[en]!['due']!.toInt() <= today) en,
     ];
+    // Приоритет по ТЗ: сначала старые долги — чем давнее срок, тем
+    // раньше повторяем; новые слова (без статистики) — после всех долгов.
     due.sort((String a, String b) {
-      final int da = stats[a]?['due']?.toInt() ?? 0;
-      final int db = stats[b]?['due']?.toInt() ?? 0;
-      return da.compareTo(db);
+      final num? dueA = stats[a]?['due'];
+      final num? dueB = stats[b]?['due'];
+      if (dueA == null && dueB == null) return 0;
+      if (dueA == null) return 1;
+      if (dueB == null) return -1;
+      return dueA.toInt().compareTo(dueB.toInt());
     });
     return due.length > limit ? due.sublist(0, limit) : due;
   }
 
-  /// Победа над боссом: награда и отметка недели.
+  /// Победа над боссом: награда и отметка недели — атомарно, одной
+  /// операцией putAll.
   Future<void> saveBossVictory({
     required int coins,
     required int xp,
     int? epochDay,
   }) async {
-    await _box.put('coins', this.coins + coins);
-    await _box.put('xp', this.xp + xp);
-    await _box.put(
-      'bossDoneDay',
-      epochDay ??
-          DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay,
-    );
+    await _box.putAll(<String, dynamic>{
+      'coins': this.coins + coins,
+      'xp': this.xp + xp,
+      'bossDoneDay': epochDay ?? dayIndexUtc(DateTime.now()),
+    });
   }
 }
 

@@ -18,6 +18,16 @@ jobs:
       - name: Скачать код
         uses: actions/checkout@v4
 
+      # Версия берётся из pubspec.yaml (что до «+») — единый источник
+      # и для имени артефакта, и для тега релиза (правило качества сборки
+      # из ТЗ: никаких захардкоженных версий).
+      - name: Определить версию из pubspec.yaml
+        id: ver
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d'+' -f1)
+          echo "Версия из pubspec.yaml: $VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Установить Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -61,25 +71,27 @@ jobs:
       - name: Автотесты
         run: flutter test
 
+      # versionCode = номер сборки GitHub Actions (github.run_number):
+      # он всегда растёт, поэтому новая сборка всегда обновляема
+      # поверх старой (правило монотонного versionCode из ТЗ).
       - name: Собрать APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - name: Сохранить APK как файл для скачивания
         uses: actions/upload-artifact@v4
         with:
-          # Имя артефакта содержит версию — так на странице сборки
+          # Имя артефака содержит версию — так на странице сборки
           # всегда видно, какой APK какой версии, и нельзя случайно
           # скачать старый файл под тем же именем.
-          name: portals-apk-v0.15.0
+          name: portals-apk-v${{ steps.ver.outputs.VERSION }}
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Опубликовать APK в релизах GitHub
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.VERSION }}
         run: |
-          # Версию берём из pubspec.yaml (что до «+»), тег — v0.3.1 и т.п.
-          VERSION=$(grep -E '^version:' pubspec.yaml | cut -d' ' -f2 | cut -d'+' -f1)
-          echo "Публикуем версию: $VERSION"
+          echo "Публикуем версию: $VERSION (сборка №${{ github.run_number }})"
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             gh release upload "v$VERSION" build/app/outputs/flutter-apk/app-release.apk --clobber
           else
