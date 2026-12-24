@@ -14,6 +14,8 @@
 // experience); Riverpod закреплён 2.5.1 — AsyncNotifier доступен;
 // продуктовые значения LessonCompletionPolicy по-прежнему задаёт
 // приложение при подключении экранов (дефолтов в провайдере нет).
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'game_providers.dart';
 
 import 'game_progress_snapshot.dart';
