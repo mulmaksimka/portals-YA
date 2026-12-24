@@ -339,15 +339,6 @@ class _PortalWordmarkPainter extends CustomPainter {
     return parts;
   }
 
-  /// Центр портала на экране: фоновая картинка ложится BoxFit.cover с
-  /// выравниванием topCenter, поэтому вертикаль картинки всегда заполнена
-  /// целиком (на телефонах), а горизонталь может обрезаться по бокам.
-  Offset _portalCenter(Size size) {
-    final double scale =
-        math.max(size.width / _kImgW, size.height / _kImgH);
-    return Offset(size.width / 2, _kPortalYFrac * _kImgH * scale);
-  }
-
   double _portalScale(Size size) =>
       math.max(size.width / _kImgW, size.height / _kImgH);
 
