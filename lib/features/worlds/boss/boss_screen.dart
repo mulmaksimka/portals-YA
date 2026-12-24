@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sound/sound_service.dart';
+import '../../../core/game/boss_fight.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
@@ -35,20 +36,16 @@ class BossScreen extends ConsumerStatefulWidget {
 }
 
 class _BossScreenState extends ConsumerState<BossScreen> {
-  static const int _totalShields = 12;
-  static const int _maxLives = 3;
-
   /// На выбор перевода — 10 секунд.
   static const int _roundMs = 10000;
+
+  /// Правила боя — щиты, жизни и серии — в чистом классе BossFight.
+  final BossFight _fight = BossFight();
 
   late final Random _rnd;
   late final List<TrainingRound> _rounds;
 
   int _roundIndex = 0;
-  int _shields = _totalShields;
-  int _lives = _maxLives;
-  int _combo = 0;
-  int _lastExtraCombo = 0;
   bool _answered = false;
   int _chosenIndex = -1;
   bool _timeUp = false;
@@ -60,7 +57,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
-    _rounds = buildMixedRounds(count: _totalShields, optionCount: 4, random: _rnd);
+    _rounds = buildMixedRounds(count: _fight.totalShields, optionCount: 4, random: _rnd);
   }
 
   @override
@@ -70,8 +67,6 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   }
 
   bool get _isFinished => _roundIndex >= _rounds.length;
-
-  bool get _victory => _shields <= 0;
 
   // ---------- Игровая логика ----------
 
@@ -92,23 +87,12 @@ class _BossScreenState extends ConsumerState<BossScreen> {
       _chosenIndex = index;
     });
 
-    if (isCorrect) {
-      _combo += 1;
-      _shields -= 1;
-      if (_combo % 3 == 0 && _combo != _lastExtraCombo) {
-        // Серия из трёх: сносим ещё один щит.
-        _shields -= 1;
-        _lastExtraCombo = _combo;
-      }
-      ref.read(soundServiceProvider).play(SoundEffect.correct);
-    } else {
-      _combo = 0;
-      _lives -= 1;
-      ref.read(soundServiceProvider).play(SoundEffect.wrong);
-    }
+    final BossRoundOutcome outcome = _fight.answer(isCorrect);
+    ref.read(soundServiceProvider).play(
+        outcome.correct ? SoundEffect.correct : SoundEffect.wrong);
     ref.read(speechServiceProvider).speak(round.word.en);
 
-    if (_victory || _lives <= 0) {
+    if (_fight.finished) {
       setState(() {});
       _finish();
       return;
@@ -127,11 +111,10 @@ class _BossScreenState extends ConsumerState<BossScreen> {
     ));
     setState(() {
       _timeUp = true;
-      _combo = 0;
-      _lives -= 1;
+      _fight.answer(false);
     });
     ref.read(soundServiceProvider).play(SoundEffect.wrong);
-    if (_lives <= 0) {
+    if (_fight.finished) {
       setState(() {});
       _finish();
       return;
@@ -157,16 +140,10 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   }
 
   Future<void> _finish() async {
-    final bool victory = _victory && _lives > 0;
+    final bool victory = _fight.victory && _fight.lives > 0;
     final ProfileStore store = ref.read(profileStoreProvider);
-    int defeatedShields = _totalShields - _shields;
-    if (defeatedShields < 0) {
-      defeatedShields = 0;
-    }
-    if (defeatedShields > _totalShields) {
-      defeatedShields = _totalShields;
-    }
-    final int score = defeatedShields * 50;
+    final int defeatedShields = _fight.defeatedShields;
+    final int score = _fight.score;
     final int previousBest = store.trainingBestFor('boss', 0);
 
     int rewardCoins = 0;
@@ -265,17 +242,17 @@ class _BossScreenState extends ConsumerState<BossScreen> {
                         color: Colors.redAccent, size: 20),
                     const SizedBox(width: 6),
                     Text(
-                      'Щиты $_shields/$_totalShields',
+                      'Щиты ${_fight.shields}/${_fight.totalShields}',
                       style: textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const Spacer(),
-                    for (int i = 0; i < _maxLives; i++)
+                    for (int i = 0; i < _fight.maxLives; i++)
                       Icon(
-                        i < _lives
+                        i < _fight.lives
                             ? Icons.favorite
                             : Icons.favorite_border,
-                        color: _lives <= 1 ? Colors.redAccent : Colors.white70,
+                        color: _fight.lives <= 1 ? Colors.redAccent : Colors.white70,
                         size: 22,
                       ),
                   ],
@@ -285,7 +262,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
                 padding: const EdgeInsets.symmetric(
                     horizontal: 16, vertical: 8),
                 child: LinearProgressIndicator(
-                  value: _shields / _totalShields,
+                  value: _fight.shields / _fight.totalShields,
                   minHeight: 8,
                   borderRadius: BorderRadius.circular(4),
                   color: Colors.redAccent,
@@ -318,12 +295,12 @@ class _BossScreenState extends ConsumerState<BossScreen> {
                 ),
               ),
               Text(
-                _lives <= 0
+                _fight.lives <= 0
                     ? 'Жизни кончились…'
                     : _timeUp
                         ? 'Время вышло: -1 жизнь'
                         : _answered
-                            ? (_shields < _totalShields - 1
+                            ? (_fight.shields < _fight.totalShields - 1
                                 ? 'Щит пробит — и ещё один!'
                                 : 'Щит пробит!')
                             : 'Пробей щиты Титана Молчания',

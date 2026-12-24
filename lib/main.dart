@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/notifications/reminder_service.dart';
+import 'core/storage/hive_profile_store.dart';
 import 'core/storage/profile_migrations.dart';
 import 'core/storage/profile_store.dart';
 import 'app.dart';
@@ -19,7 +20,7 @@ Future<void> main() async {
 
   // Восстанавливаем ежедневное напоминание: планировщик выключается
   // при перезапуске устройства — перепланируем при каждом старте игры.
-  final ProfileStore store = ProfileStore(Hive.box('profile'));
+  final ProfileStore store = HiveProfileStore(Hive.box('profile'));
   if (store.reminderOn) {
     await ReminderService.instance
         .scheduleDaily(hour: store.reminderHour, minute: store.reminderMinute);

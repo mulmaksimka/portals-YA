@@ -10,6 +10,9 @@ import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
 import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
+import 'package:portals/core/storage/hive_profile_store.dart';
+import 'package:portals/core/storage/in_memory_profile_store.dart';
+import 'package:portals/core/time/calendar_policy.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/game_days.dart';
 import 'package:portals/core/time/streaks.dart';
@@ -384,7 +387,7 @@ void main() {
   });
 
   test('ProfileStore сохраняет и сбрасывает результат теста уровня', () async {
-    final store = ProfileStore(Hive.box('profile'));
+    final store = HiveProfileStore(Hive.box('profile'));
 
     expect(store.placementDone, isFalse);
     expect(store.level, 'A1');
@@ -398,7 +401,7 @@ void main() {
   });
 
   test('ProfileStore хранит прогресс уровней, монеты и звёзды', () async {
-    final store = ProfileStore(Hive.box('profile'));
+    final store = HiveProfileStore(Hive.box('profile'));
 
     await store.markSessionDone(1, 1);
     expect(store.sessionsDoneFor(1), 1);
@@ -473,7 +476,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.18.1'), findsOneWidget);
+      expect(find.text('v0.19.4'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -822,7 +825,7 @@ void main() {
   );
 
   test('ProfileStore хранит рекорды тренировок и настройку Тени', () async {
-    final store = ProfileStore(Hive.box('profile'));
+    final store = HiveProfileStore(Hive.box('profile'));
 
     expect(store.trainingBestFor('sniper', 1), 0);
     expect(store.shadowOn, isTrue);
@@ -851,7 +854,7 @@ void main() {
   });
 
   test('Инвентарь: предмет добавляется один раз, повтор отклоняется', () async {
-    final store = ProfileStore(Hive.box('profile'));
+    final store = HiveProfileStore(Hive.box('profile'));
 
     expect(store.inventory, isEmpty);
     expect(await store.addLootItem('torch'), isTrue);
@@ -861,7 +864,7 @@ void main() {
   });
 
   test('Босс доступен раз в неделю, победа отмечается в профиле', () async {
-    final store = ProfileStore(Hive.box('profile'));
+    final store = HiveProfileStore(Hive.box('profile'));
 
     // Босс, который не побеждали, всегда доступен.
     expect(store.isBossReady(now: DateTime.now()), isTrue);
@@ -1456,7 +1459,7 @@ void main() {
   test(
     'Разведка: SM-2 растит интервал и сбрасывает после ошибки',
     () async {
-      final store = ProfileStore(Hive.box('profile'));
+      final store = HiveProfileStore(Hive.box('profile'));
       final DateTime day = DateTime.utc(2026, 12, 24);
       final int today =
           day.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
@@ -1478,7 +1481,7 @@ void main() {
   test(
     'Разведка: старые долги первыми, новые слова — после них',
     () async {
-      final store = ProfileStore(Hive.box('profile'));
+      final store = HiveProfileStore(Hive.box('profile'));
       final DateTime now = DateTime.utc(2026, 12, 24, 12);
 
       // Вода: отвечали 10 дней назад (интервал 1 — давний долг).
@@ -1532,6 +1535,28 @@ void main() {
     expect(legacy.get('best_lvl2_s1'), 840);
     expect((legacy.get('legendary') as List).cast<String>(), <String>['raven']);
     expect(legacy.get('schemaVersion'), kProfileSchemaVersion);
+    await legacy.clear();
+    await legacy.close();
+  });
+
+  test('Миграция v2→v3: день стрика переводится из UTC в локальный', () async {
+    final Box legacy = await Hive.openBox('migration');
+    if (legacy.isOpen) await legacy.clear();
+    await legacy.put('schemaVersion', 2);
+    await legacy.put('streakCurrent', 3);
+    await legacy.put('streakBest', 5);
+    await legacy.put('streakLastDay', 20455);
+
+    await migrateProfileBox(legacy);
+
+    expect(legacy.get('schemaVersion'), kProfileSchemaVersion);
+    // Старое значение сохраняется как архив — данные не удаляем.
+    expect(legacy.get('streakLastDayUtcBackup'), 20455);
+    // Конвертация по фактическому смещению зоны устройства.
+    expect(
+      legacy.get('streakLastDay'),
+      CalendarPolicy.localDayFromUtcDay(20455),
+    );
     await legacy.clear();
     await legacy.close();
   });
@@ -1738,6 +1763,108 @@ void main() {
     s = streakAfter(s, today + 3);
     expect(s.current, 1);
     expect(s.best, 2);
+  });
+
+  test('Календарная политика: стрик — локальный день, повторения и босс — UTC', () {
+    final DateTime at = DateTime.utc(2026, 12, 25, 23, 30);
+    // В зоне UTC локальный день совпадает с UTC-индексом того же момента.
+    expect(dayIndexLocal(at), dayIndexUtc(at));
+
+    // Политика: стрик — локальный день, повторения и неделя босса — UTC.
+    expect(CalendarPolicy.streakDay(at), dayIndexLocal(at));
+    expect(CalendarPolicy.reviewDay(at), dayIndexUtc(at));
+
+    // Перевод сохранённого UTC-дня: нулевое смещение — день без изменений,
+    // западные зоны — на день назад.
+    expect(
+      CalendarPolicy.localDayFromUtcDay(20455, offset: Duration.zero),
+      20455,
+    );
+    expect(
+      CalendarPolicy.localDayFromUtcDay(20455, offset: const Duration(hours: -5)),
+      20454,
+    );
+  });
+
+  test('Этап 3: InMemoryProfileStore ведёт себя как HiveProfileStore', () async {
+    final Box hive = await Hive.openBox('parity');
+    if (hive.isOpen) await hive.clear();
+    final ProfileStore real = HiveProfileStore(hive);
+    final ProfileStore mem = InMemoryProfileStore();
+
+    for (final ProfileStore store in <ProfileStore>[real, mem]) {
+      await store.savePlacement('A2');
+      await store.saveLevelResult(
+        level: 1,
+        session: 1,
+        score: 100,
+        earnedCoins: 10,
+        earnedXp: 5,
+        isCheck: false,
+        stars: 0,
+        legendaryWord: null,
+      );
+      await store.saveTrainingResult(
+        mode: 'sniper',
+        level: 1,
+        score: 50,
+        earnedCoins: 3,
+        earnedXp: 2,
+      );
+      await store.markDialogDone(1);
+      await store.awardDialog(2, coins: 20, xp: 10);
+      expect(await store.addLootItem('wooden_sword'), isTrue);
+      expect(await store.addLootItem('wooden_sword'), isFalse);
+      await store.toggleFavorite('cat');
+      await store.addRepeatWord('dog');
+      await store.scoutAnswer('cat', correct: true, now: DateTime.utc(2026, 12, 1));
+      await store.saveBossVictory(coins: 5, xp: 3, epochDay: 20000);
+    }
+
+    // Одинаковые значения у обеих реализаций.
+    expect(real.placementDone, mem.placementDone);
+    expect(real.level, mem.level);
+    expect(real.coins, mem.coins);
+    expect(real.xp, mem.xp);
+    expect(real.sessionsDoneFor(1), mem.sessionsDoneFor(1));
+    expect(real.bestScoreFor(1, 1), mem.bestScoreFor(1, 1));
+    expect(real.trainingBestFor('sniper', 1), mem.trainingBestFor('sniper', 1));
+    expect(real.isDialogDone(1), mem.isDialogDone(1));
+    expect(real.isDialogDone(2), mem.isDialogDone(2));
+    expect(real.legendaryWords, mem.legendaryWords);
+    expect(real.inventory, mem.inventory);
+    expect(real.favorites, mem.favorites);
+    expect(real.repeats, mem.repeats);
+    expect(real.scoutStats, mem.scoutStats);
+    expect(real.bossDoneDay, mem.bossDoneDay);
+    expect(real.streak.current, mem.streak.current);
+    expect(real.streak.best, mem.streak.best);
+    expect(
+      real.isBossReady(
+        now: DateTime.utc(1970, 1, 1).add(Duration(days: real.bossDoneDay + 1)),
+      ),
+      isFalse,
+    );
+    expect(
+      real.isBossReady(
+        now: DateTime.utc(1970, 1, 1).add(Duration(days: real.bossDoneDay + 7)),
+      ),
+      isTrue,
+    );
+    // Монеты: 10 (сессия) + 3 (тренировка) + 20 (диалог) + 5 (босс) = 38.
+    expect(mem.coins, 38);
+    expect(real.coins, 38);
+    // Повторение: у «cat» срок через день, «dog» ждёт разведки сразу.
+    expect(
+      real.scoutDueWords(pool: <String>['cat', 'dog'], now: DateTime.utc(2026, 12, 1)),
+      <String>['dog'],
+    );
+    expect(
+      real.scoutDueWords(pool: <String>['cat', 'dog'], now: DateTime.utc(2026, 12, 1)),
+      mem.scoutDueWords(pool: <String>['cat', 'dog'], now: DateTime.utc(2026, 12, 1)),
+    );
+    await hive.clear();
+    await hive.close();
   });
 
   testWidgets(
