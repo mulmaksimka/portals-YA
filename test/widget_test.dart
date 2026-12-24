@@ -8,6 +8,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
+import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
@@ -260,6 +261,17 @@ void main() {
     expect(store.coins, 205);
   });
 
+  test('Подсказка голоса называет движок по имени пакета', () {
+    expect(SpeechService.engineName('com.google.android.tts'), 'Google TTS');
+    expect(SpeechService.engineName('com.github.olga_yakovleva.rhvoice.android'),
+        'RHVoice');
+    expect(SpeechService.engineName('org.woheller69.ttsengine'), 'SherpaTTS');
+    // Незнакомый движок — показываем пакет как есть, чтобы по нему
+    // можно было найти приложение на телефоне.
+    expect(SpeechService.engineName('com.example.custom.tts'),
+        'com.example.custom.tts');
+  });
+
   testWidgets(
     'Сплэш показывает название игры и при пройденном тесте открывает карту миров',
     (WidgetTester tester) async {
@@ -275,7 +287,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.9.0'), findsOneWidget);
+      expect(find.text('v0.9.1'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));

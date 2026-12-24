@@ -5,9 +5,10 @@ import '../storage/profile_store.dart';
 
 /// Озвучивание английских слов системным синтезатором речи (TTS).
 ///
-/// Сервис бесплатный и работает без интернета: используется движок,
-/// встроенный в телефон (на Android это, как правило, Google TTS).
-/// Платных API и ключей нет.
+/// Сервис бесплатный и работает без интернета: используется ЛЮБОЙ
+/// движок, выбранный в системе (Настройки → Синтез речи). Игра НЕ
+/// навязывает конкретный движок — на телефонах без сервисов Google
+/// хорошо подходят бесплатные RHVoice или SherpaTTS.
 ///
 /// Голосу на Android нужны две вещи, и обе настраиваются в телефоне:
 /// 1. Установленный и ВЫБРАННЫЙ движок синтеза речи.
@@ -22,11 +23,8 @@ class SpeechService {
   final FlutterTts _tts = FlutterTts();
 
   bool _configured = false;
-  bool _engineSet = false;
   bool _availableKnown = false;
   bool _available = false;
-
-  static const String _googleEngine = 'com.google.android.tts';
 
   /// Список движков синтеза речи в системе. Пусто — движка нет.
   Future<List<dynamic>> _engines() async {
@@ -37,6 +35,19 @@ class SpeechService {
       // В тестовой среде или без TTS-плагина список недоступен.
       return const <dynamic>[];
     }
+  }
+
+  /// Человекочитаемое имя движка по имени пакета.
+  static String engineName(String packageName) {
+    const Map<String, String> names = <String, String>{
+      'com.google.android.tts': 'Google TTS',
+      'com.github.olga_yakovleva.rhvoice.android': 'RHVoice',
+      'org.woheller69.ttsengine': 'SherpaTTS',
+      'com.samsung.SMT': 'Samsung TTS',
+      'com.iflytek.speechsuite': 'движок производителя',
+      'huawei.texttospeech': 'Huawei TTS',
+    };
+    return names[packageName] ?? packageName;
   }
 
   /// Есть ли голосовой движок? Результат «есть» кэшируется,
@@ -52,34 +63,39 @@ class SpeechService {
 
   /// Диагностика голоса: null — всё в порядке, иначе понятная
   /// подсказка, что сделать на телефоне.
+  ///
+  /// ВАЖНО: мы НЕ переключаем движок принудительно. Раньше код
+  /// всегда выбирал Google TTS, если тот установлен — даже если
+  /// дефолтный движок телефона работает, а у Google не скачаны
+  /// голосовые данные. Это могло ломать озвучку. Теперь игра
+  /// говорит тем движком, который пользователь выбрал в настройках
+  /// телефона.
   Future<String?> diagnose() async {
     final List<dynamic> engines = await _engines();
     if (engines.isEmpty) {
-      return 'Голосовой движок не найден. Установи Google TTS, выбери его в Настройках → Синтез речи и перезапусти игру.';
-    }
-
-    // Если движков несколько — явно выбираем Google TTS: он надёжнее
-    // всего говорит по-английски.
-    try {
-      if (!_engineSet) {
-        if (engines.contains(_googleEngine)) {
-          await _tts.setEngine(_googleEngine);
-        }
-        _engineSet = true;
-      }
-    } catch (_) {
-      _engineSet = false;
+      return 'Голосовой движок не найден. Установи бесплатный движок — RHVoice или SherpaTTS, выбери его в Настройках → Синтез речи и перезапусти игру.';
     }
 
     await _configure();
 
     // Движок есть, но голосовые данные для английского не скачаны —
-    // частая причина «тихой» озвучки.
+    // частая причина «тихой» озвучки. Подсказка называет движок
+    // по имени, чтобы пользователь знал, какое приложение открыть.
+    String engineLabel = 'установленный движок';
+    try {
+      final dynamic def = await _tts.getDefaultEngine;
+      if (def is String && def.isNotEmpty) {
+        engineLabel = engineName(def);
+      }
+    } catch (_) {
+      // Не получили имя дефолтного движка — обойдёмся общей формулировкой.
+    }
+
     try {
       final dynamic available = await _tts.isLanguageAvailable('en-US');
       final bool ok = available == true || available == 1 || available == '1';
       if (!ok) {
-        return 'Движок есть, но английские голоса не скачаны. Открой приложение Google TTS и скачай голос для английского (США), затем перезапусти игру.';
+        return 'Английский голос не скачан в движке $engineLabel. Открой это приложение (или Настройки → Синтез речи → $engineLabel) и скачай голос для английского (США), затем перезапусти игру.';
       }
     } catch (_) {
       // Проверка не прошла — попробуем говорить как обычно.
