@@ -12,6 +12,7 @@ import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/game_days.dart';
+import 'package:portals/core/time/streaks.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
@@ -26,6 +27,8 @@ import 'package:portals/features/worlds/village/village_level_screen.dart';
 import 'package:portals/features/worlds/world_map_screen.dart';
 import 'package:portals/features/home/home_shell.dart';
 import 'package:portals/features/worlds/world_info.dart';
+import 'package:portals/features/profile/profile_screen.dart';
+import 'package:portals/features/settings/settings_screen.dart';
 
 /// Фейковое хранилище профиля в памяти.
 ///
@@ -94,6 +97,38 @@ class FakeProfileStore implements ProfileStore {
     shadowOn = value;
   }
 
+  // Стрик: серия дней с тренировками.
+  StreakState _streak = StreakState.empty;
+
+  @override
+  StreakState get streak => _streak;
+
+  /// Отмечает тренировку сегодня — как это делает настоящий ProfileStore.
+  void touchStreak() {
+    _streak = streakAfter(_streak, dayIndexUtc(DateTime.now()));
+  }
+
+  // Ежедневное напоминание.
+  @override
+  bool reminderOn = false;
+
+  @override
+  Future<void> setReminderOn(bool value) async {
+    reminderOn = value;
+  }
+
+  @override
+  int reminderHour = 20;
+
+  @override
+  int reminderMinute = 0;
+
+  @override
+  Future<void> setReminderTime(int hour, int minute) async {
+    reminderHour = hour;
+    reminderMinute = minute;
+  }
+
   final Set<String> _inventory = <String>{};
 
   @override
@@ -127,6 +162,7 @@ class FakeProfileStore implements ProfileStore {
     this.xp += xp;
     bossDoneDay = epochDay ??
         DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    touchStreak();
   }
 
   final Map<String, Map<String, num>> _scout = <String, Map<String, num>>{};
@@ -217,6 +253,7 @@ class FakeProfileStore implements ProfileStore {
     this.coins += coins;
     this.xp += xp;
     await markDialogDone(level);
+    touchStreak();
   }
 
   final List<String> _favorites = <String>[];
@@ -279,6 +316,7 @@ class FakeProfileStore implements ProfileStore {
     if (score > trainingBestFor(mode, level)) {
       _trainBest[key] = score;
     }
+    touchStreak();
   }
 
   @override
@@ -333,6 +371,7 @@ class FakeProfileStore implements ProfileStore {
     if (legendaryWord != null && !legendaryWords.contains(legendaryWord)) {
       legendaryWords = List.of(legendaryWords)..add(legendaryWord);
     }
+    touchStreak();
   }
 }
 
@@ -434,7 +473,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.17.0'), findsOneWidget);
+      expect(find.text('v0.18.0'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -1679,6 +1718,88 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       expect(find.text('Щиты 12/12'), findsOneWidget);
+    },
+  );
+
+  test('Стрик: серия растёт день за днём и обнуляется после пропуска', () {
+    const int today = 20800;
+    StreakState s = streakAfter(StreakState.empty, today);
+    expect(s.current, 1);
+    expect(s.best, 1);
+
+    // На следующий день серия 2.
+    s = streakAfter(s, today + 1);
+    expect(s.current, 2);
+    expect(s.best, 2);
+
+    // Повторная тренировка в тот же день серию не меняет.
+    expect(streakAfter(s, today + 1).current, 2);
+
+    // Пропуск дня: серия с нуля, рекорд сохраняется.
+    s = streakAfter(s, today + 3);
+    expect(s.current, 1);
+    expect(s.best, 2);
+  });
+
+  testWidgets(
+    'Профиль: карточка серии показывает счёт и рекорд',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore();
+      // Серия уже сыграна: тренировка отмечена, карточка показывает 1.
+      // (Профиль не перерисовывается сам — значение читается при открытии.)
+      await fake.saveTrainingResult(
+        mode: 'sniper',
+        level: 1,
+        score: 10,
+        earnedCoins: 1,
+        earnedXp: 1,
+      );
+      expect(fake.streak.current, 1);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: ProfileScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.textContaining('Серия дней: 1'), findsOneWidget);
+      expect(find.textContaining('Рекорд: 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Настройки: напоминание включается и запоминается',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(fake.reminderOn, isFalse);
+      expect(find.textContaining('в 20:00'), findsOneWidget);
+
+      // В тестовой среде разрешение недоступно (ReminderService вернёт
+      // null) — по логике включение продолжается и запоминается.
+      await tester.tap(find.text('Ежедневное напоминание'));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.reminderOn, isTrue);
+      expect(find.text('Время напоминания'), findsOneWidget);
+
+      // Выключение.
+      await tester.tap(find.text('Ежедневное напоминание'));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.reminderOn, isFalse);
+      expect(find.text('Время напоминания'), findsNothing);
     },
   );
 }

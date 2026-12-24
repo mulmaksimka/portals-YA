@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../time/game_days.dart';
+import '../time/streaks.dart';
 
 /// Хранилище профиля игрока: результат входного теста, прогресс
 /// по уровням Деревни новичков, монеты, опыт и легендарные слова.
@@ -57,11 +58,13 @@ class ProfileStore {
     if (isDialogDone(level)) return;
     final List<int> done =
         (_box.get('dialogDone', defaultValue: <int>[]) as List).cast<int>();
-    await _box.putAll(<String, dynamic>{
+    final Map<String, dynamic> updates = <String, dynamic>{
       'coins': this.coins + coins,
       'xp': this.xp + xp,
       'dialogDone': <int>[...done, level],
-    });
+    };
+    _applyStreakTo(updates);
+    await _box.putAll(updates);
   }
 
   /// Легендарные слова из сундуков — на английском.
@@ -91,6 +94,45 @@ class ProfileStore {
   bool get shadowOn => _box.get('shadowOn', defaultValue: true) == true;
 
   Future<void> setShadowOn(bool value) => _box.put('shadowOn', value);
+
+  // ---------- Стрик: серия дней с тренировками ----------
+
+  /// Серия дней с тренировками: текущая, рекорд и последний отмеченный
+  /// день. Тренировкой считается любой завершённый заход — сессия или
+  /// чек уровня, тренировка, диалоговый квест, рейд или босс.
+  StreakState get streak => StreakState(
+        current: _box.get('streakCurrent', defaultValue: 0) as int,
+        best: _box.get('streakBest', defaultValue: 0) as int,
+        lastDay: _box.get('streakLastDay', defaultValue: 0) as int,
+      );
+
+  /// Проставляет ключи стрика в карте обновлений: отметка дня, длина
+  /// серии и рекорд записываются атомарно вместе с наградой за тренировку.
+  void _applyStreakTo(Map<String, dynamic> updates) {
+    final StreakState s = streakAfter(streak, dayIndexUtc(DateTime.now()));
+    updates['streakCurrent'] = s.current;
+    updates['streakBest'] = s.best;
+    updates['streakLastDay'] = s.lastDay;
+  }
+
+  // ---------- Ежедневное напоминание ----------
+
+  /// Ежедневное напоминание о тренировке включено?
+  bool get reminderOn => _box.get('reminderOn', defaultValue: false) == true;
+
+  Future<void> setReminderOn(bool value) => _box.put('reminderOn', value);
+
+  /// Час и минута напоминания по местному времени устройства.
+  int get reminderHour => _box.get('reminderHour', defaultValue: 20) as int;
+
+  int get reminderMinute =>
+      _box.get('reminderMinute', defaultValue: 0) as int;
+
+  Future<void> setReminderTime(int hour, int minute) =>
+      _box.putAll(<String, dynamic>{
+        'reminderHour': hour,
+        'reminderMinute': minute,
+      });
 
   /// Инвентарь: id предметов лута из рейдов.
   List<String> get inventory =>
@@ -158,6 +200,7 @@ class ProfileStore {
       updates['legendary'] = <String>[...legendary, legendaryWord];
     }
 
+    _applyStreakTo(updates);
     await _box.putAll(updates);
   }
 
@@ -177,6 +220,7 @@ class ProfileStore {
     if (score > trainingBestFor(mode, level)) {
       updates['train_${mode}_lvl$level'] = score;
     }
+    _applyStreakTo(updates);
     await _box.putAll(updates);
   }
 
@@ -308,11 +352,13 @@ class ProfileStore {
     required int xp,
     int? epochDay,
   }) async {
-    await _box.putAll(<String, dynamic>{
+    final Map<String, dynamic> updates = <String, dynamic>{
       'coins': this.coins + coins,
       'xp': this.xp + xp,
       'bossDoneDay': epochDay ?? dayIndexUtc(DateTime.now()),
-    });
+    };
+    _applyStreakTo(updates);
+    await _box.putAll(updates);
   }
 }
 

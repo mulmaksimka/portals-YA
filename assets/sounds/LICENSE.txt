@@ -37,3 +37,5 @@ https://creativecommons.org/publicdomain/zero/1.0/
   https://opengameart.org/content/blue-mercury-enchantment
   CC0 1.0. Изменено: нормализация до −1.5 dBFS, OGG Vorbis
   (исходник автора уже зациклен, стык родной).
+
+Дата сборки: 2026-12-24. Лицензия CC0: https://creativecommons.org/publicdomain/zero/1.0/

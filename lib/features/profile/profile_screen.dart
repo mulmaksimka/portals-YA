@@ -103,6 +103,22 @@ class ProfileScreen extends ConsumerWidget {
                     'звёзд'),
               ],
             ),
+            const SizedBox(height: 8),
+            // Серия дней (стрик): растёт, пока каждый день есть хотя бы
+            // одна тренировка — любая из активностей игры.
+            Card(
+              child: ListTile(
+                leading: const Icon(
+                    Icons.local_fire_department_outlined,
+                    color: Colors.amberAccent),
+                title: Text('Серия дней: ${store.streak.current}'),
+                subtitle: Text(
+                  'Рекорд: ${store.streak.best}. Серия растёт, пока '
+                  'каждый день есть хотя бы одна тренировка — '
+                  'сессия, чек, тренировка, босс или диалог.',
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             // Прогресс миров.
             Text('Прогресс миров',

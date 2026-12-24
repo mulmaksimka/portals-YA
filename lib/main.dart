@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'core/notifications/reminder_service.dart';
 import 'core/storage/profile_migrations.dart';
+import 'core/storage/profile_store.dart';
 import 'app.dart';
 
 Future<void> main() async {
@@ -14,6 +16,14 @@ Future<void> main() async {
 
   // Миграция старых ключей при обновлении — до начала игры.
   await migrateProfileBox(Hive.box('profile'));
+
+  // Восстанавливаем ежедневное напоминание: планировщик выключается
+  // при перезапуске устройства — перепланируем при каждом старте игры.
+  final ProfileStore store = ProfileStore(Hive.box('profile'));
+  if (store.reminderOn) {
+    await ReminderService.instance
+        .scheduleDaily(hour: store.reminderHour, minute: store.reminderMinute);
+  }
 
   runApp(const ProviderScope(child: PortalsApp()));
 }

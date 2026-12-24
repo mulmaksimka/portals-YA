@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/notifications/reminder_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/version.dart';
 
@@ -21,6 +24,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _soundOn = true;
   bool _voiceOn = true;
   bool _shadowOn = true;
+  bool _reminderOn = false;
+  int _reminderHour = 20;
+  int _reminderMinute = 0;
 
   @override
   void initState() {
@@ -29,6 +35,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _soundOn = store.soundOn;
     _voiceOn = store.voiceOn;
     _shadowOn = store.shadowOn;
+    _reminderOn = store.reminderOn;
+    _reminderHour = store.reminderHour;
+    _reminderMinute = store.reminderMinute;
   }
 
   Future<void> _showGuide(BuildContext context) async {
@@ -57,6 +66,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  String _fmtTime() {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(_reminderHour)}:${two(_reminderMinute)}';
+  }
+
+  /// Включение/выключение напоминания. Уведомления локальные (без push):
+  /// телефон сам показывает их в заданное время. Настройка сохраняется
+  /// сразу; запрос разрешения (Android 13+) и планирование идут фоново —
+  /// системный диалог может открыться сколько угодно, тумблер не зависает.
+  Future<void> _setReminder(bool value) async {
+    final ProfileStore store = ref.read(profileStoreProvider);
+    await store.setReminderOn(value);
+    if (!mounted) return;
+    setState(() => _reminderOn = value);
+    // Платформенные вызовы (разрешение, планировщик) — вне пути UI:
+    // система может отвечать сколько угодно, тумблер не ждёт их.
+    if (value) {
+      unawaited(_requestAndSchedule(store));
+    } else {
+      unawaited(ReminderService.instance.cancel());
+    }
+  }
+
+  Future<void> _requestAndSchedule(ProfileStore store) async {
+    final bool? granted = await ReminderService.instance.requestPermission();
+    if (granted == false) {
+      // Явный отказ: не включаем напоминалку и возвращаем тумблер.
+      await store.setReminderOn(false);
+      unawaited(ReminderService.instance.cancel());
+      if (!mounted) return;
+      setState(() => _reminderOn = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Разрешение на уведомления не выдано'),
+      ));
+      return;
+    }
+    await ReminderService.instance.scheduleDaily(
+      hour: _reminderHour,
+      minute: _reminderMinute,
+    );
+  }
+
+  Future<void> _pickTime(BuildContext context) async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _reminderHour, minute: _reminderMinute),
+    );
+    if (picked == null) return;
+    if (!mounted) return;
+    setState(() {
+      _reminderHour = picked.hour;
+      _reminderMinute = picked.minute;
+    });
+    await ref.read(profileStoreProvider).setReminderTime(
+          picked.hour,
+          picked.minute,
+        );
+    if (_reminderOn) {
+      await ReminderService.instance.scheduleDaily(
+        hour: picked.hour,
+        minute: picked.minute,
+      );
+    }
   }
 
   @override
@@ -105,13 +179,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: Text('Отключить хоррор-мир'),
               subtitle: Text('Мир ещё не открыт — настройка появится позже'),
             ),
-            const SwitchListTile(
-              value: false,
-              onChanged: null,
-              secondary: Icon(Icons.notifications_outlined),
-              title: Text('Уведомления'),
-              subtitle: Text('Появятся в следующем обновлении'),
+            SwitchListTile(
+              value: _reminderOn,
+              onChanged: (bool value) {
+                _setReminder(value);
+              },
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Ежедневное напоминание'),
+              subtitle: Text('Напомнит потренироваться в ${_fmtTime()}'),
             ),
+            if (_reminderOn)
+              ListTile(
+                leading: const Icon(Icons.schedule_outlined),
+                title: const Text('Время напоминания'),
+                trailing: Text(_fmtTime()),
+                onTap: () => _pickTime(context),
+              ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.auto_stories_outlined),
