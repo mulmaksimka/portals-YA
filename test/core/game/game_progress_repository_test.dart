@@ -249,4 +249,246 @@ void main() {
     expect(updated.xp, 100);
     expect(updated.completedLessons, 2);
   });
+  group('INC-040: версионирование снимка', () {
+    Map<String, Object?> historicalSnapshotMap({
+      int xp = 100,
+      int coins = 50,
+    }) {
+      return <String, Object?>{
+        'xp': xp,
+        'coins': coins,
+        'completedLessonIds': <String>['lesson_001'],
+        'processedRewardEvents': <String>[
+          'lesson:lesson_001:first-completion',
+        ],
+        'dailyGoal': <String, Object?>{
+          'dayKey':
+              CalendarPolicy.reviewDay(DateTime.utc(2026, 1, 15, 12)),
+          'target': 3,
+          'lessonIds': <String>['lesson_001'],
+        },
+        'updatedAt': '2026-01-15T12:00:00.000Z',
+      };
+    }
+
+    test('R40-01: чтение исторического снимка не подменяет его legacy-данными',
+        () async {
+      await profileStore.setRawValue(ProfileKeys.xp, 999);
+      await profileStore.setRawValue(ProfileKeys.coins, 999);
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        historicalSnapshotMap(),
+      );
+
+      final snapshot = await repository.load();
+
+      expect(snapshot.xp, 100);
+      expect(snapshot.coins, 50);
+    });
+
+    test('R40-02: простое чтение исторического снимка не записывает версию',
+        () async {
+      final Map<String, Object?> historical = historicalSnapshotMap();
+
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        historical,
+      );
+
+      await repository.load();
+
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect(raw, isA<Map>());
+      expect((raw as Map).containsKey('schemaVersion'), isFalse);
+      expect(raw, equals(historical));
+    });
+
+    test('R40-03: изменяющая операция записывает v1 с прогрессом и расширениями',
+        () async {
+      final Map<String, Object?> historical = historicalSnapshotMap()
+        ..['futureFeature'] = <String, Object?>{'enabled': true};
+
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        historical,
+      );
+
+      await repository.load();
+
+      final snapshot = await repository.grantReward(
+        eventId: 'daily:2026-01-15',
+        xp: 20,
+        coins: 5,
+      );
+
+      expect(snapshot.xp, 120);
+      expect(snapshot.coins, 55);
+
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect(raw, isA<Map>());
+      final Map rawMap = raw as Map;
+      expect(rawMap['schemaVersion'], 1);
+      expect(rawMap['xp'], 120);
+      expect(rawMap['coins'], 55);
+      expect(rawMap['completedLessonIds'], <String>['lesson_001']);
+      expect(
+        rawMap['processedRewardEvents'],
+        containsAll(<String>[
+          'lesson:lesson_001:first-completion',
+          'daily:2026-01-15',
+        ]),
+      );
+      expect(
+        rawMap['futureFeature'],
+        <String, Object?>{'enabled': true},
+      );
+      final Map goal = rawMap['dailyGoal'] as Map;
+      expect(goal['dayKey'], isA<int>());
+      expect(goal['target'], 3);
+      expect(goal['lessonIds'], <String>['lesson_001']);
+    });
+
+    test('R40-04: будущая схема отклоняется, данные не изменяются', () async {
+      await profileStore.setRawValue(ProfileKeys.xp, 999);
+      await profileStore.setRawValue(ProfileKeys.coins, 999);
+
+      final Map<String, Object?> future = historicalSnapshotMap()
+        ..['schemaVersion'] = 2;
+
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        future,
+      );
+
+      await expectLater(
+        repository.load(),
+        throwsA(
+          isA<GameFailure>().having(
+            (failure) => failure.type,
+            'type',
+            GameFailureType.unsupportedSchema,
+          ),
+        ),
+      );
+
+      // Карта снимка и legacy-ключи остаются неизменными.
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect(raw, isA<Map>());
+      expect((raw as Map)['schemaVersion'], 2);
+      expect(profileStore.rawValue(ProfileKeys.xp), 999);
+      expect(profileStore.rawValue(ProfileKeys.coins), 999);
+    });
+
+    test('INC-040: повреждённый снимок не заменяется legacy-снимком и не записывается',
+        () async {
+      await profileStore.setRawValue(ProfileKeys.xp, 999);
+      await profileStore.setRawValue(ProfileKeys.coins, 999);
+      await profileStore.setRawValue(
+        ProfileKeys.completedLessonIds,
+        <String>['legacy_lesson'],
+      );
+
+      final Map<String, Object?> corrupted = historicalSnapshotMap()
+        ..['futureFeature'] = <String, Object?>{'enabled': true}
+        ..['xp'] = 'not-a-number';
+
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        corrupted,
+      );
+
+      await expectLater(
+        repository.load(),
+        throwsA(
+          isA<GameFailure>().having(
+            (failure) => failure.type,
+            'type',
+            GameFailureType.corruptedProgress,
+          ),
+        ),
+      );
+
+      await expectLater(
+        repository.grantReward(
+          eventId: 'daily:2026-01-15',
+          xp: 20,
+          coins: 5,
+        ),
+        throwsA(
+          isA<GameFailure>().having(
+            (failure) => failure.type,
+            'type',
+            GameFailureType.corruptedProgress,
+          ),
+        ),
+      );
+
+      // Повреждённый снимок не был перезаписан.
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect(raw, equals(corrupted));
+      expect(profileStore.rawValue(ProfileKeys.xp), 999);
+      expect(
+        profileStore.rawValue(ProfileKeys.completedLessonIds),
+        <String>['legacy_lesson'],
+      );
+    });
+
+    test('INC-040: повторное завершение завершённого урока не пишет снимок',
+        () async {
+      final Map<String, Object?> historical = historicalSnapshotMap();
+
+      await profileStore.setRawValue(
+        GameProgressRepository.storageKey,
+        historical,
+      );
+
+      final snapshot = await repository.completeLesson(
+        lessonId: 'lesson_001',
+        xpReward: 25,
+        coinsReward: 10,
+      );
+
+      expect(snapshot.xp, 100);
+
+      // Карта осталась без версии: записи не было.
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect((raw as Map).containsKey('schemaVersion'), isFalse);
+    });
+
+    test('INC-040: отсутствующий снимок при legacy-миграции сохраняется как v1',
+        () async {
+      await profileStore.setRawValue(ProfileKeys.xp, 100);
+      await profileStore.setRawValue(ProfileKeys.coins, 50);
+      await profileStore.setRawValue(
+        ProfileKeys.completedLessonIds,
+        <String>['old_lesson_1'],
+      );
+
+      final snapshot = await repository.load();
+
+      expect(snapshot.xp, 100);
+
+      final Object? raw = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      expect(raw, isA<Map>());
+      expect((raw as Map)['schemaVersion'], 1);
+    });
+  });
 }
