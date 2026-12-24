@@ -362,7 +362,7 @@ class GameProgressRepository {
   ) async {
     // Сериализация выполняется отдельно, чтобы ошибки модели
     // не выдавались за ошибки физической записи.
-    final Object? data = snapshot.toMap();
+    final Map<String, Object?> data = snapshot.toMap();
 
     try {
       await _profileStore.setRawValue(
