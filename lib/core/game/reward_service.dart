@@ -7,6 +7,8 @@
 /// опыт и монеты один раз на событие, если вызывающая сторона передаёт
 /// стабильный уникальный eventId.
 
+library;
+
 import '../storage/profile_keys.dart';
 import '../storage/profile_store.dart';
 

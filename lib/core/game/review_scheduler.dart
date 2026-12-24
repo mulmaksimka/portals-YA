@@ -12,6 +12,8 @@
 /// — планировщик не зависит от Hive: загрузку и сохранение выполняет
 ///   вызывающий код через ProfileStore.
 
+library;
+
 import '../storage/profile_keys.dart';
 import '../storage/profile_store.dart';
 import '../time/calendar_policy.dart';

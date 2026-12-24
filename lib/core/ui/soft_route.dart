@@ -10,13 +10,11 @@ import 'package:flutter/material.dart';
 class SoftRoute<T> extends PageRouteBuilder<T> {
   SoftRoute({
     required WidgetBuilder builder,
-    RouteSettings? settings,
-    bool fullscreenDialog = false,
+    super.settings,
+    super.fullscreenDialog,
     Duration duration = const Duration(milliseconds: 320),
     Duration reverseDuration = const Duration(milliseconds: 240),
   }) : super(
-          settings: settings,
-          fullscreenDialog: fullscreenDialog,
           transitionDuration: duration,
           reverseTransitionDuration: reverseDuration,
           pageBuilder: (

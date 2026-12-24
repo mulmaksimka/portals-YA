@@ -9,6 +9,8 @@
 /// 3 — B2
 /// 4 — C1
 
+library;
+
 const List<String> cefrLevels = <String>[
   'A1',
   'A2',
