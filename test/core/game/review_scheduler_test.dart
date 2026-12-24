@@ -88,7 +88,7 @@ void main() {
   test('review с again: сброс на нулевые повторения и возврат в очередь',
       () async {
     await scheduler.addWord('apple', at: at);
-    await scheduler.review('apple', ReviewRating.good, at: at);
+    await scheduler.review('apple', ReviewRating.easy, at: at);
 
     final DateTime day2 = DateTime.utc(2026, 12, 25, 12);
     final ReviewCard card =

@@ -727,6 +727,13 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Ten coins, please'), findsOneWidget);
 
+      // История длинная — докручиваем список к варианту оплаты.
+      await tester.dragUntilVisible(
+        find.text('Here is the money. Thank you!'),
+        find.byKey(const ValueKey<String>('dialogList')),
+        const Offset(0, -120),
+      );
+      await tester.pump();
       await tester.tap(find.text('Here is the money. Thank you!'));
       await tester.pump();
       await tester.pump();
