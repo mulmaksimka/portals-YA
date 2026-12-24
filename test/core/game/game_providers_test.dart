@@ -78,11 +78,13 @@ void main() {
     final repository =
         container.read(gameProgressRepositoryProvider);
 
+    // Без at: провайдеры используют реальные часы, как и в приложении.
+    // Фиксированная дата из прошлого сломала бы ежедневную цель:
+    // репозиторий считает её откатом системных часов.
     await repository.completeLesson(
       lessonId: 'lesson_001',
       xpReward: 25,
       coinsReward: 10,
-      at: DateTime.utc(2026, 1, 15, 12),
     );
 
     container.invalidate(gameProgressProvider);
