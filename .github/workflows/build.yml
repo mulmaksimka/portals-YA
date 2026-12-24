@@ -28,20 +28,28 @@ jobs:
         run: flutter create . --platforms android --org com.portalsgame --project-name portals
 
       # Разрешение на интернет: словарь (транскрипция и аудио) ходит в сеть.
-      # flutter_tts работает офлайн и разрешений не требует.
-      - name: Добавить разрешение INTERNET в манифест
+      # Блок <queries> обязателен на Android 11+: без него система НЕ ПАЗЫВАЕТ
+      # приложению установленные TTS-движки (даже если они есть на телефоне),
+      # и flutter_tts видит «Голосовой движок не найден».
+      - name: Добавить разрешение INTERNET и видимость TTS-движков в манифест
         run: |
           python3 - <<'PY'
           import re, pathlib
           p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
           t = p.read_text(encoding='utf-8')
-          had = 'android.permission.INTERNET' in t
-          if not had:
+          had_internet = 'android.permission.INTERNET' in t
+          if not had_internet:
               t = re.sub(r'(<manifest[^>]*>)',
                          r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>',
                          t, count=1)
-              p.write_text(t, encoding='utf-8')
-          print('INTERNET permission:', 'уже был' if had else 'добавлен')
+          had_queries = 'android.intent.action.TTS_SERVICE' in t
+          if not had_queries:
+              t = re.sub(r'(<manifest[^>]*>)',
+                         r'\1\n    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE"/>\n        </intent>\n    </queries>',
+                         t, count=1)
+          p.write_text(t, encoding='utf-8')
+          print('INTERNET permission:', 'уже был' if had_internet else 'добавлен')
+          print('queries TTS_SERVICE:', 'уже был' if had_queries else 'добавлен')
           PY
 
       - name: Скачать зависимости
@@ -62,7 +70,7 @@ jobs:
           # Имя артефакта содержит версию — так на странице сборки
           # всегда видно, какой APK какой версии, и нельзя случайно
           # скачать старый файл под тем же именем.
-          name: portals-apk-v0.9.1
+          name: portals-apk-v0.9.2
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Опубликовать APK в релизах GitHub

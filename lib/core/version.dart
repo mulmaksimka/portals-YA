@@ -3,4 +3,4 @@
 /// Обновляй синхронно с полем version в pubspec.yaml:
 /// там формат «0.9.0+11» (после плюса — номер сборки для Android),
 /// здесь показываем короткое «0.9.0».
-const String appVersion = '0.9.1';
+const String appVersion = '0.9.2';
