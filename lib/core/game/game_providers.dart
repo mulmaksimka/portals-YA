@@ -21,8 +21,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:hive/hive.dart';
 
-import '../storage/hive_profile_store.dart';
-
 import '../storage/profile_store.dart';
 
 import 'game_progress_repository.dart';

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/notifications/reminder_service.dart';
-import 'core/storage/hive_profile_store.dart';
 import 'core/storage/profile_keys.dart';
 import 'core/storage/profile_migrations.dart';
 import 'core/storage/profile_store.dart';

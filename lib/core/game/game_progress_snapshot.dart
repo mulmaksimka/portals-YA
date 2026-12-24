@@ -16,13 +16,17 @@ import 'daily_goal_service.dart';
 
 /// Атомарно сохраняемый снимок игрового прогресса.
 class GameProgressSnapshot {
+  // Исправление CI-сборки V20: поля completedLessonIds,
+  // processedRewardEvents и updatedAt нельзя инициализировать и через
+  // this. в параметрах, и в инициализаторе одновременно — параметры
+  // этих трёх полей объявлены обычными (не this.).
   GameProgressSnapshot({
     required this.xp,
     required this.coins,
-    required this.completedLessonIds,
-    required this.processedRewardEvents,
+    required Set<String> completedLessonIds,
+    required Set<String> processedRewardEvents,
     required this.dailyGoal,
-    required this.updatedAt,
+    required DateTime updatedAt,
   })  : completedLessonIds = Set<String>.unmodifiable(
           completedLessonIds,
         ),

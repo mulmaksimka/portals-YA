@@ -10,7 +10,6 @@ import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
 import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
-import 'package:portals/core/storage/hive_profile_store.dart';
 import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/time/calendar_policy.dart';
 import 'package:portals/core/storage/profile_store.dart';
@@ -525,7 +524,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.15'), findsOneWidget);
+      expect(find.text('v0.19.16'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
