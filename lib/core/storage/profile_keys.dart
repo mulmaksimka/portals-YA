@@ -102,6 +102,22 @@ abstract final class ProfileKeys {
   // ---------- Награды (файл №13 патча) ----------
   /// Обработанные eventId — защита от повторного начисления наград.
   static const String processedRewardEvents = 'processedRewardEvents';
+
+  // ---------- Завершённые уроки (файлы №16-17 патча) ----------
+  /// Список ID завершённых уроков. Источник истины: счётчик
+  /// пройденных уроков вычисляется из этого списка.
+  static const String completedLessonIds = 'completedLessonIds';
+
+  // ---------- Ежедневная цель (файл №21 патча) ----------
+  /// Состояние ежедневной цели: UTC-день (epoch-day), target и
+  /// список пройденных за день уроков.
+  static const String dailyGoalState = 'dailyGoalState';
+
+  // ---------- Снимок игрового прогресса (файлы №24-26 патча) ----------
+  /// Согласованный снимок игрового прогресса (репозиторий №25).
+  /// Старые ключи (xp, coins, completedLessonIds, ...) не удаляются
+  /// до подтверждённой миграции.
+  static const String gameProgressSnapshot = 'gameProgressSnapshot';
 }
 
 /// Ошибка операции с профилем.
