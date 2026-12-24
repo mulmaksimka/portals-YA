@@ -1,0 +1,312 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/sound/sound_service.dart';
+import '../../../core/speech/speech_service.dart';
+import '../../../core/storage/profile_store.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/soft_route.dart';
+import '../../../data/words_village.dart';
+import '../village/session_outcome.dart';
+import '../village/session_result_screen.dart';
+import '../village/training_data.dart';
+import '../village/training_widgets.dart';
+import '../world_info.dart';
+
+/// «Разведка» — интервальное повторение слов по упрощённому SM-2.
+///
+/// Слова, которые пора повторять, приходят раундами без таймера.
+/// Верные ответы отдаляют следующую встречу (1 → 3 → 6 дней, дальше
+/// интервал растёт умножением), ошибки возвращают слово на завтра.
+/// Если повторять нечего — разведка честно отдыхает.
+class ScoutScreen extends ConsumerStatefulWidget {
+  const ScoutScreen({super.key, required this.world, this.random});
+
+  final WorldInfo world;
+
+  /// Источник случайности для тестов.
+  final Random? random;
+
+  @override
+  ConsumerState<ScoutScreen> createState() => _ScoutScreenState();
+}
+
+class _ScoutScreenState extends ConsumerState<ScoutScreen> {
+  static const int _maxRounds = 8;
+
+  late final Random _rnd;
+  late final List<TrainingRound> _rounds;
+
+  int _roundIndex = 0;
+  int _correct = 0;
+  bool _answered = false;
+  int _chosenIndex = -1;
+  final List<RoundLog> _logs = <RoundLog>[];
+  Timer? _advanceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _rnd = widget.random ?? Random();
+    final ProfileStore store = ref.read(profileStoreProvider);
+    final List<SprintWord> pool = _scoutPool(store);
+    final List<String> due = store.scoutDueWords(
+      pool: <String>[for (final SprintWord w in pool) w.en],
+      limit: _maxRounds,
+    );
+    _rounds = buildScoutRounds(
+      dueWords: due,
+      optionPool: pool,
+      optionCount: 4,
+      random: _rnd,
+    );
+  }
+
+  /// Пул разведки: слова уровней, до которых игрок уже дошёл —
+  /// первый уровень всегда, дальше по мере пройденных сессий.
+  List<SprintWord> _scoutPool(ProfileStore store) {
+    final List<SprintWord> pool = <SprintWord>[];
+    pool.addAll(villageLevels[0].allWords);
+    if (store.sessionsDoneFor(1) >= 1) {
+      pool.addAll(villageLevels[1].allWords);
+    }
+    if (store.sessionsDoneFor(2) >= 1) {
+      pool.addAll(villageLevels[2].allWords);
+    }
+    return pool;
+  }
+
+  @override
+  void dispose() {
+    _advanceTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _isFinished => _roundIndex >= _rounds.length;
+
+  // ---------- Игровая логика ----------
+
+  Future<void> _onSelect(int index) async {
+    if (_answered || _isFinished) return;
+    final TrainingRound round = _rounds[_roundIndex];
+    final bool isCorrect = index == round.correctIndex;
+
+    _logs.add(RoundLog(
+      en: round.word.en,
+      ru: round.word.ru,
+      isNew: false,
+      correct: isCorrect,
+    ));
+
+    setState(() {
+      _answered = true;
+      _chosenIndex = index;
+    });
+    ref.read(soundServiceProvider)
+        .play(isCorrect ? SoundEffect.correct : SoundEffect.wrong);
+    ref.read(speechServiceProvider).speak(round.word.en);
+
+    // Слово сразу уходит в график повторения — до экрана результата.
+    await ref
+        .read(profileStoreProvider)
+        .scoutAnswer(round.word.en, correct: isCorrect);
+    if (isCorrect) {
+      _correct += 1;
+    }
+    if (!mounted) return;
+    setState(() {});
+    _scheduleAdvance();
+  }
+
+  void _scheduleAdvance() {
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      setState(() {
+        _roundIndex += 1;
+        _answered = false;
+        _chosenIndex = -1;
+      });
+      if (_isFinished) {
+        _finish();
+      }
+    });
+  }
+
+  Future<void> _finish() async {
+    final ProfileStore store = ref.read(profileStoreProvider);
+    final bool allPassed = _correct == _rounds.length && _rounds.isNotEmpty;
+    final int earnedCoins = _correct * 10 + (allPassed ? 20 : 0);
+    final int earnedXp = _correct * 5;
+    final int score = _correct * 100;
+
+    await store.saveTrainingResult(
+      mode: 'scout',
+      level: 0,
+      score: score,
+      earnedCoins: earnedCoins,
+      earnedXp: earnedXp,
+    );
+
+    ref.read(soundServiceProvider).play(SoundEffect.win);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      SoftRoute<void>(
+        builder: (BuildContext context) => SessionResultScreen(
+          world: widget.world,
+          title: 'Разведка',
+          outcome: SessionOutcome(
+            level: 0,
+            session: 0,
+            isCheck: false,
+            score: score,
+            previousBest: store.trainingBestFor('scout', 0),
+            correctCount: _correct,
+            totalCount: _rounds.length,
+            bestCombo: 0,
+            coins: earnedCoins,
+            xp: earnedXp,
+            stars: null,
+            rounds: List.of(_logs),
+          ),
+          onRetry: () {
+            Navigator.of(context).pushReplacement(
+              SoftRoute<void>(
+                builder: (BuildContext context) =>
+                    ScoutScreen(world: widget.world),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  // ---------- Отрисовка ----------
+
+  @override
+  Widget build(BuildContext context) {
+    // Пустой список раундов — нечего повторять: экран отдыха.
+    if (_rounds.isEmpty) {
+      final TextTheme textTheme = Theme.of(context).textTheme;
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Разведка'),
+          centerTitle: true,
+          actions: const [VoiceToggle()],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [AppTheme.portalPurple, AppTheme.portalTeal],
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white54, width: 2),
+                    ),
+                    child:
+                        const Icon(Icons.travel_explore,
+                            color: Colors.white, size: 36),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Повторять нечего!', style: textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Все слова в графике повторения. '
+                    'Разведка не ждёт — возвращайся завтра, когда подойдёт срок.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final TrainingRound round = _rounds[_roundIndex];
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    if (_isFinished) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Разведка'),
+        centerTitle: true,
+        actions: const [VoiceToggle()],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: [
+                    const Icon(Icons.travel_explore,
+                        color: AppTheme.portalTeal, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Слово ${_roundIndex + 1} из ${_rounds.length}',
+                      style: textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                _answered
+                    ? 'Верные ответы отдаляют встречу, ошибки — приближают'
+                    : 'Повторяй слова, пока они не забудутся',
+                style: textTheme.bodySmall?.copyWith(color: Colors.white70),
+              ),
+              WordPromptCard(en: round.word.en),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (int i = 0; i < round.options.length; i++)
+                      SizedBox(
+                        width: (MediaQuery.of(context).size.width - 32 - 10) / 2,
+                        height: 48,
+                        child: AnswerChip(
+                          label: round.options[i],
+                          state: !_answered
+                              ? ChipState.idle
+                              : (i == round.correctIndex
+                                  ? ChipState.correct
+                                  : (i == _chosenIndex
+                                      ? ChipState.wrong
+                                      : ChipState.faded)),
+                          onTap: () => _onSelect(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

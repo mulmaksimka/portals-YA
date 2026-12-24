@@ -14,7 +14,12 @@ import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
 import 'package:portals/features/worlds/village/training_widgets.dart';
+import 'package:portals/features/hero/hero_progress.dart';
+import 'package:portals/features/hero/hero_screen.dart';
+import 'package:portals/features/worlds/boss/boss_screen.dart';
+import 'package:portals/features/worlds/scout/scout_screen.dart';
 import 'package:portals/features/worlds/village/village_level_screen.dart';
+import 'package:portals/features/worlds/world_map_screen.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
 /// Фейковое хранилище профиля в памяти.
@@ -94,6 +99,95 @@ class FakeProfileStore implements ProfileStore {
     if (_inventory.contains(id)) return false;
     _inventory.add(id);
     return true;
+  }
+
+  @override
+  int bossDoneDay = 0;
+
+  @override
+  bool isBossReady({DateTime? now}) {
+    final DateTime at = now ?? DateTime.now();
+    final int today =
+        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    return today - bossDoneDay >= 7;
+  }
+
+  @override
+  Future<void> saveBossVictory({
+    required int coins,
+    required int xp,
+    int? epochDay,
+  }) async {
+    this.coins += coins;
+    this.xp += xp;
+    bossDoneDay = epochDay ??
+        DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+  }
+
+  final Map<String, Map<String, num>> _scout = <String, Map<String, num>>{};
+
+  /// Когда true — у всех слов срок ещё не пришёл (для теста экрана отдыха).
+  bool scoutAllFresh = false;
+
+  @override
+  Map<String, Map<String, num>> get scoutStats =>
+      <String, Map<String, num>>{
+        for (final MapEntry<String, Map<String, num>> e in _scout.entries)
+          e.key: Map<String, num>.of(e.value),
+      };
+
+  @override
+  Future<int> scoutAnswer(
+    String en, {
+    required bool correct,
+    DateTime? now,
+  }) async {
+    final DateTime at = now ?? DateTime.now();
+    final int today =
+        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final Map<String, num> prev = _scout[en] ??
+        <String, num>{'n': 0, 'ef': 2.5, 'iv': 0, 'due': 0};
+    int n = prev['n']!.toInt();
+    int iv;
+    if (correct) {
+      n += 1;
+      if (n == 1) {
+        iv = 1;
+      } else if (n == 2) {
+        iv = 3;
+      } else if (n == 3) {
+        iv = 6;
+      } else {
+        iv = (prev['iv']!.toInt() * prev['ef']!.toDouble()).round();
+      }
+    } else {
+      n = 0;
+      iv = 1;
+    }
+    _scout[en] = {
+      'n': n,
+      'ef': correct ? prev['ef']!.toDouble() + 0.05 : 1.3,
+      'iv': iv,
+      'due': today + iv,
+    };
+    return iv;
+  }
+
+  @override
+  List<String> scoutDueWords({
+    required List<String> pool,
+    DateTime? now,
+    int limit = 8,
+  }) {
+    if (scoutAllFresh) return const <String>[];
+    final DateTime at = now ?? DateTime.now();
+    final int today =
+        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final List<String> due = <String>[
+      for (final String en in pool)
+        if (!_scout.containsKey(en) || _scout[en]!['due']!.toInt() <= today) en,
+    ];
+    return due.length > limit ? due.sublist(0, limit) : due;
   }
 
   final List<int> _dialogsDone = <int>[];
@@ -299,7 +393,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.10.0'), findsOneWidget);
+      expect(find.text('v0.13.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -679,6 +773,89 @@ void main() {
     expect(store.inventory.length, 1);
   });
 
+  test('Босс доступен раз в неделю, победа отмечается в профиле', () async {
+    final store = ProfileStore(Hive.box('profile'));
+
+    // Босс, который не побеждали, всегда доступен.
+    expect(store.isBossReady(now: DateTime.now()), isTrue);
+
+    final int coinsBefore = store.coins;
+    const int dayT = 1000;
+    await store.saveBossVictory(coins: 200, xp: 150, epochDay: dayT);
+    expect(store.coins, coinsBefore + 200);
+    expect(store.bossDoneDay, dayT);
+
+    // Три дня спустя босс ещё недоступен, через неделю — доступен.
+    expect(
+      store.isBossReady(
+          now: DateTime.fromMillisecondsSinceEpoch((dayT + 3) * Duration.millisecondsPerDay)),
+      isFalse,
+    );
+    expect(
+      store.isBossReady(
+          now: DateTime.fromMillisecondsSinceEpoch((dayT + 7) * Duration.millisecondsPerDay)),
+      isTrue,
+    );
+  });
+
+  test('Уровень героя считается от опыта, звание меняется редко', () {
+    expect(heroLevelFor(0), 1);
+    expect(heroLevelFor(99), 1);
+    expect(heroLevelFor(100), 2);
+    expect(heroLevelFor(250), 3);
+    expect(heroLevelXpProgress(250), 50);
+
+    expect(heroRankFor(1), 'Новичок');
+    expect(heroRankFor(3), 'Искатель');
+    expect(heroRankFor(5), 'Странник');
+    expect(heroRankFor(7), 'Хранитель порталов');
+  });
+
+  testWidgets(
+    'Герой: уровень, прогресс и сумка с лутом',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.xp = 250;
+      fake.coins = 120;
+      await fake.addLootItem('torch');
+      await fake.addLootItem('compass');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: HeroScreen()),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Уровень 3'), findsOneWidget);
+      expect(find.text('Искатель'), findsOneWidget);
+      expect(find.textContaining('Факел путника'), findsOneWidget);
+      expect(find.textContaining('Лунный компас'), findsOneWidget);
+      expect(find.textContaining('Сумка пуста'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Герой: пустая сумка показывает подсказку про рейд',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.xp = 40;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: HeroScreen()),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Уровень 1'), findsOneWidget);
+      expect(find.text('Новичок'), findsOneWidget);
+      expect(find.textContaining('Сумка пуста'), findsOneWidget);
+    },
+  );
+
   /// Находит на экране английское слово текущего тренировочного раунда.
   SprintWord? shownTrainingWord() {
     for (final SprintWord word in villageLevels[0].allWords) {
@@ -916,6 +1093,226 @@ void main() {
       expect(find.text('Найдено в рейде'), findsOneWidget);
       expect(fake.coins, greaterThan(0));
       expect(fake.trainingBestFor('raid', 1), 800);
+    },
+  );
+
+  Future<void> pumpScout(WidgetTester tester, FakeProfileStore fake) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        child: MaterialApp(home: ScoutScreen(world: worlds.first)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  test(
+    'Разведка: SM-2 растит интервал и сбрасывает после ошибки',
+    () async {
+      final store = ProfileStore(Hive.box('profile'));
+      final DateTime day = DateTime.utc(2026, 12, 24);
+      final int today =
+          day.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+
+      expect(await store.scoutAnswer('cat', correct: true, now: day), 1);
+      expect(await store.scoutAnswer('cat', correct: true, now: day), 3);
+      expect(await store.scoutAnswer('cat', correct: true, now: day), 6);
+      expect(await store.scoutAnswer('cat', correct: true, now: day), 16);
+      expect(store.scoutStats['cat']!['n'], 4);
+      expect(store.scoutStats['cat']!['due'], today + 16);
+
+      // Ошибка возвращает слово на завтра.
+      expect(await store.scoutAnswer('cat', correct: false, now: day), 1);
+      expect(store.scoutStats['cat']!['n'], 0);
+      expect(store.scoutStats['cat']!['due'], today + 1);
+    },
+  );
+
+  testWidgets(
+    'Разведка: карточка на карте миров ведёт к повторению',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: WorldMapScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Разведка'), findsOneWidget);
+      expect(find.textContaining('Слов к повтору'), findsOneWidget);
+
+      await tester.tap(find.text('Разведка'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.textContaining('Слово 1 из'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Разведка: верный ответ откладывает слово, неверный возвращает завтра',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpScout(tester, fake);
+
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.scoutStats[word.en]!['n'], 1);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+
+      final SprintWord? second = shownTrainingWord();
+      expect(second, isNotNull);
+      await tester.tap(find.text(wrongOption(tester, second!.ru)));
+      await tester.pump();
+      await tester.pump();
+      expect(fake.scoutStats[second.en]!['n'], 0);
+      expect(fake.scoutStats[second.en]!['iv'], 1);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Разведка: когда повторять нечего — экран отдыха',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.scoutAllFresh = true;
+      await pumpScout(tester, fake);
+
+      expect(find.text('Повторять нечего!'), findsOneWidget);
+    },
+  );
+
+  // Первое слово на экране босса может прийти с любого из трёх
+  // уровней Деревни, поэтому ищем его во всём словаре деревни.
+  SprintWord? shownBossWord() {
+    for (final VillageLevelWords data in villageLevels) {
+      for (final SprintWord w in data.allWords) {
+        if (find.text(w.en).evaluate().isNotEmpty) {
+          return w;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> pumpBoss(WidgetTester tester, FakeProfileStore fake) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        child: MaterialApp(home: BossScreen(world: worlds.first)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets(
+    'Босс: верный ответ сбивает щит, жизни целы',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpBoss(tester, fake);
+
+      expect(find.text('Щиты 12/12'), findsOneWidget);
+      final SprintWord? word = shownBossWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Щиты 11/12'), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Босс: неверный ответ стоит жизни',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpBoss(tester, fake);
+
+      final SprintWord? word = shownBossWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(wrongOption(tester, word!.ru)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Щиты 12/12'), findsOneWidget);
+      expect(find.byIcon(Icons.favorite), findsNWidgets(2));
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'Босс: победа даёт награду, легендарный лут и отметку недели',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpBoss(tester, fake);
+
+      // Выбиваем щиты: серии дают бонус, но максимум 12 раундов.
+      for (int round = 0; round < 12; round++) {
+        if (find.textContaining('Щиты').evaluate().isEmpty) {
+          break;
+        }
+        final SprintWord? word = shownBossWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+      }
+
+      expect(find.text('Босс повержен!'), findsOneWidget);
+      expect(find.text('Награда босса'), findsOneWidget);
+      expect(fake.coins, greaterThanOrEqualTo(200));
+      expect(fake.xp, greaterThanOrEqualTo(150));
+      final Set<String> legendary =
+          fake.inventory.toSet().intersection(<String>{'crown', 'orb', 'sword'});
+      expect(legendary, isNotEmpty);
+      expect(fake.trainingBestFor('boss', 0), greaterThan(0));
+    },
+  );
+
+  testWidgets(
+    'Босс: карточка на карте миров открывает бой',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          child: const MaterialApp(home: WorldMapScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Босс-файт: Титан Молчания'), findsOneWidget);
+      await tester.tap(find.text('Босс-файт: Титан Молчания'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('Щиты 12/12'), findsOneWidget);
     },
   );
 }

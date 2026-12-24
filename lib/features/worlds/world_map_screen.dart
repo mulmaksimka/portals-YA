@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../onboarding/placement/placement_test_screen.dart';
+import '../hero/hero_screen.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/ui/soft_route.dart';
+import 'scout/scout_screen.dart';
 import 'village/village_level_screen.dart';
+import 'boss/boss_screen.dart';
+import '../../data/words_village.dart';
 import 'world_info.dart';
 
 /// Главный экран — карта порталов.
@@ -22,6 +26,17 @@ class WorldMapScreen extends ConsumerWidget {
         actions: [
           const _SoundToggle(),
           IconButton(
+            icon: const Icon(Icons.backpack),
+            tooltip: 'Герой: уровень и сумка',
+            onPressed: () {
+              Navigator.of(context).push(
+                SoftRoute<void>(
+                  builder: (BuildContext context) => const HeroScreen(),
+                ),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.restart_alt),
             tooltip: 'Перепройти тест уровня',
             onPressed: () {
@@ -37,10 +52,237 @@ class WorldMapScreen extends ConsumerWidget {
       body: SafeArea(
         child: ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          itemCount: worlds.length,
+          itemCount: worlds.length + 2,
           itemBuilder: (BuildContext context, int index) {
-            return _WorldCard(world: worlds[index], index: index);
+            // Сверху — еженедельный босс и разведка, затем миры по очереди.
+            if (index == 0) {
+              return const _BossCard();
+            }
+            if (index == 1) {
+              return const _ScoutCard();
+            }
+            return _WorldCard(
+              world: worlds[index - 2],
+              index: index - 2,
+            );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Карточка разведки: показывает, сколько слов ждут повтора,
+/// и открывает интервальное повторение SM-2.
+class _ScoutCard extends ConsumerStatefulWidget {
+  const _ScoutCard();
+
+  @override
+  ConsumerState<_ScoutCard> createState() => _ScoutCardState();
+}
+
+class _ScoutCardState extends ConsumerState<_ScoutCard> {
+  Future<void> _open() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) => ScoutScreen(world: worlds.first),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileStore store = ref.watch(profileStoreProvider);
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final List<String> pool = <String>[
+      for (final VillageLevelWords data in villageLevels)
+        ...data.allWords.map((SprintWord w) => w.en),
+    ];
+    // Карточка показывает общий счётчик: не ждёт ли что-то из пула.
+    final int due = store.scoutDueWords(pool: pool).length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _open,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF1F5F7A), Color(0xFF2E8B8B)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white54),
+                    ),
+                    child: const Icon(Icons.travel_explore,
+                        color: Colors.white, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Разведка',
+                          style: textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          due > 0
+                              ? 'Слов к повтору: $due · интервальное повторение'
+                              : 'Все слова в графике повторения · возвращайся завтра',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.chevron_right,
+                      color: Colors.white70, size: 26),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Карточка еженедельного босса над списком миров.
+class _BossCard extends ConsumerStatefulWidget {
+  const _BossCard();
+
+  @override
+  ConsumerState<_BossCard> createState() => _BossCardState();
+}
+
+class _BossCardState extends ConsumerState<_BossCard> {
+  /// Дата возврата босса после победы: день эпохи → DD.MM.
+  String _returnDate(ProfileStore store) {
+    final DateTime day = DateTime.fromMillisecondsSinceEpoch(
+      (store.bossDoneDay + 7) * Duration.millisecondsPerDay,
+      isUtc: true,
+    );
+    return '${day.day.toString().padLeft(2, '0')}.${day.month.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _open() async {
+    final ProfileStore store = ref.read(profileStoreProvider);
+    if (!store.isBossReady()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content:
+              Text('Босс уже побеждён на этой неделе. Вернётся ${_returnDate(store)}!'),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) => BossScreen(world: worlds.first),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileStore store = ref.watch(profileStoreProvider);
+    final bool ready = store.isBossReady();
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Opacity(
+        opacity: ready ? 1.0 : 0.55,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _open,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF7A1F1F), Color(0xFFB0413E)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white54),
+                      ),
+                      child: const Icon(Icons.whatshot,
+                          color: Colors.white, size: 26),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Босс-файт: Титан Молчания',
+                            style: textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            ready
+                                ? 'Пробей 12 щитов и забери легендарный лут · раз в неделю'
+                                : 'Побеждён · вернётся ${_returnDate(store)}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.85)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      ready ? Icons.bolt : Icons.lock_outline,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -162,6 +162,110 @@ class ProfileStore {
       await _box.put(bestKey, score);
     }
   }
+
+  /// День (эпоха), когда босс был побеждён в последний раз.
+  /// 0 — босс ещё не побеждён.
+  int get bossDoneDay => _box.get('bossDoneDay', defaultValue: 0) as int;
+
+  /// Босс доступен? Раз в неделю: со дня прошлой победы должно пройти
+  /// не меньше 7 дней. [now] можно подменить в тестах.
+  bool isBossReady({DateTime? now}) {
+    final DateTime at = now ?? DateTime.now();
+    final int today = at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    return today - bossDoneDay >= 7;
+  }
+
+  // ---------- Разведка: интервальное повторение (SM-2) ----------
+
+  /// Статистика разведки по каждому слову: n — серия успехов,
+  /// ef — коэффициент лёгкости, iv — интервал в днях,
+  /// due — день (эпохи) следующего повтора.
+  Map<String, Map<String, num>> get scoutStats {
+    final Map<dynamic, dynamic> raw = _box.get(
+        'scout', defaultValue: <String, Map<String, num>>{});
+    return <String, Map<String, num>>{
+      for (final MapEntry<dynamic, dynamic> e in raw.entries)
+        (e.key as String): (e.value as Map).cast<String, num>(),
+    };
+  }
+
+  /// Обновление интервала повторения по упрощённому SM-2.
+  /// Верные ответы растят интервал (1 → 3 → 6 дней, дальше ×ef),
+  /// ошибка возвращает слово на завтра. Возвращает новый интервал.
+  Future<int> scoutAnswer(
+    String en, {
+    required bool correct,
+    DateTime? now,
+  }) async {
+    final DateTime at = now ?? DateTime.now();
+    final int today =
+        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final Map<String, Map<String, num>> stats = scoutStats;
+    final Map<String, num> prev = stats[en] ??
+        <String, num>{'n': 0, 'ef': 2.5, 'iv': 0, 'due': 0};
+    int n = prev['n']!.toInt();
+    double ef = prev['ef']!.toDouble();
+    int iv;
+    if (correct) {
+      n += 1;
+      if (n == 1) {
+        iv = 1;
+      } else if (n == 2) {
+        iv = 3;
+      } else if (n == 3) {
+        iv = 6;
+      } else {
+        iv = (prev['iv']!.toInt() * ef).round();
+      }
+      ef = (ef + 0.05).clamp(1.3, 2.8).toDouble();
+    } else {
+      n = 0;
+      ef = max(1.3, ef - 0.2);
+      iv = 1;
+    }
+    stats[en] = {'n': n, 'ef': ef, 'iv': iv, 'due': today + iv};
+    await _box.put('scout', stats);
+    return iv;
+  }
+
+  /// Слова пула, которые пора повторять: у новых слов записи нет —
+  /// они ждут разведку сразу; у знакомых — с приходом срока due.
+  /// Приоритет: сначала более просроченные, потом новые.
+  List<String> scoutDueWords({
+    required List<String> pool,
+    DateTime? now,
+    int limit = 8,
+  }) {
+    final DateTime at = now ?? DateTime.now();
+    final int today =
+        at.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    final Map<String, Map<String, num>> stats = scoutStats;
+    final List<String> due = <String>[
+      for (final String en in pool)
+        if (!stats.containsKey(en) || stats[en]!['due']!.toInt() <= today) en,
+    ];
+    due.sort((String a, String b) {
+      final int da = stats[a]?['due']?.toInt() ?? 0;
+      final int db = stats[b]?['due']?.toInt() ?? 0;
+      return da.compareTo(db);
+    });
+    return due.length > limit ? due.sublist(0, limit) : due;
+  }
+
+  /// Победа над боссом: награда и отметка недели.
+  Future<void> saveBossVictory({
+    required int coins,
+    required int xp,
+    int? epochDay,
+  }) async {
+    await _box.put('coins', this.coins + coins);
+    await _box.put('xp', this.xp + xp);
+    await _box.put(
+      'bossDoneDay',
+      epochDay ??
+          DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay,
+    );
+  }
 }
 
 final profileStoreProvider = Provider<ProfileStore>((ref) {

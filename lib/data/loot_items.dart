@@ -66,3 +66,12 @@ LootItem rollLoot(Random rnd) {
     ..shuffle(rnd);
   return pool.first;
 }
+
+/// Гарантированный легендарный предмет — награда за победу над боссом.
+LootItem rollLegendaryLoot(Random rnd) {
+  final List<LootItem> pool = lootItems
+      .where((LootItem it) => it.rarity == LootRarity.legendary)
+      .toList()
+    ..shuffle(rnd);
+  return pool.first;
+}

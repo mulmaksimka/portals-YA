@@ -70,7 +70,7 @@ jobs:
           # Имя артефакта содержит версию — так на странице сборки
           # всегда видно, какой APK какой версии, и нельзя случайно
           # скачать старый файл под тем же именем.
-          name: portals-apk-v0.10.0
+          name: portals-apk-v0.13.0
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Опубликовать APK в релизах GitHub

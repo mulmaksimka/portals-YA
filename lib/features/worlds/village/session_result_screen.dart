@@ -19,6 +19,7 @@ class SessionResultScreen extends ConsumerStatefulWidget {
     this.title,
     this.onRetry,
     this.lootItems = const <String>[],
+    this.lootTitle = 'Найдено в рейде',
   });
 
   final WorldInfo world;
@@ -34,6 +35,9 @@ class SessionResultScreen extends ConsumerStatefulWidget {
   /// Найденные в рейде предметы (готовые строки для показа).
   /// Пусто — секция не показывается.
   final List<String> lootItems;
+
+  /// Заголовок секции лута: рейд — «Найдено в рейде», босс — своя.
+  final String lootTitle;
 
   @override
   ConsumerState<SessionResultScreen> createState() =>
@@ -183,7 +187,7 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
             const SizedBox(height: 12),
             if (widget.lootItems.isNotEmpty) ...[
               // Лут из рейда: что попало в сумку.
-              Text('Найдено в рейде', style: textTheme.titleSmall),
+              Text(widget.lootTitle, style: textTheme.titleSmall),
               const SizedBox(height: 6),
               for (final String item in widget.lootItems)
                 Padding(
