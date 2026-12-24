@@ -149,15 +149,21 @@ class GameProgressSnapshot {
     result['schemaVersion'] = currentSchemaVersion;
     result['xp'] = xp;
     result['coins'] = coins;
-    result['completedLessonIds'] =
-        completedLessonIds.toList(growable: false);
+    result['completedLessonIds'] = List<String>.of(completedLessonIds);
     result['processedRewardEvents'] =
-        processedRewardEvents.toList(growable: false);
+        List<String>.of(processedRewardEvents);
 
     final Map<String, Object?> goalExtensions =
         _copyExtensionMap(_dailyGoalUnknownFields);
 
-    goalExtensions.addAll(dailyGoal.toMap());
+    // Известные значения dailyGoal копируются глубоко: мутация
+    // результата toMap() не должна затрагивать модель (в том числе
+    // .add по lessonIds), поэтому растущие копии (раздел 10.1 INC-040).
+    for (final MapEntry<String, Object?> entry
+        in dailyGoal.toMap().entries) {
+      goalExtensions[entry.key] =
+          _copyValidExtension(entry.value, <Object>{});
+    }
 
     result['dailyGoal'] = goalExtensions;
     result['updatedAt'] = updatedAt.toIso8601String();
@@ -384,7 +390,7 @@ class GameProgressSnapshot {
       final Object? copied =
           _copyExtensionValue(value, <Object>{});
 
-      if (copied == null && !_isSupportedExtension(value)) {
+      if (copied == null && value != null) {
         return null;
       }
 
@@ -424,9 +430,7 @@ class GameProgressSnapshot {
         final Object? copied =
             _copyExtensionValue(element, visiting);
 
-        if (copied == null &&
-            element != null &&
-            !_isSupportedExtension(element)) {
+        if (copied == null && element != null) {
           return null;
         }
 
@@ -453,9 +457,7 @@ class GameProgressSnapshot {
         final Object? copied =
             _copyExtensionValue(rawElement, visiting);
 
-        if (copied == null &&
-            rawElement != null &&
-            !_isSupportedExtension(rawElement)) {
+        if (copied == null && rawElement != null) {
           return null;
         }
 
@@ -469,30 +471,6 @@ class GameProgressSnapshot {
 
     // Посторонний тип (не поддерживаемое значение) — отклонение.
     return null;
-  }
-
-  /// Проверяет поддержку значения без копирования. Используется для
-  /// различения «копия = null, потому что значение null» и «копия
-  /// = null, потому что значение не поддерживается».
-  static bool _isSupportedExtension(Object? value) {
-    if (value == null) return true;
-
-    if (value is bool || value is String || value is int) {
-      return true;
-    }
-
-    if (value is double) return value.isFinite;
-
-    if (value is List) {
-      return value.every(_isSupportedExtension);
-    }
-
-    if (value is Map) {
-      return value.keys.every((Object? key) => key is String) &&
-          value.values.every(_isSupportedExtension);
-    }
-
-    return false;
   }
 
   /// Свежая глубокая копия карты расширений для сериализации.
