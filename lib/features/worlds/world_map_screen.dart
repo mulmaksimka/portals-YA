@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../onboarding/placement/placement_test_screen.dart';
 import '../hero/hero_screen.dart';
-import '../../core/sound/sound_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/ui/soft_route.dart';
 import 'scout/scout_screen.dart';
@@ -24,7 +23,6 @@ class WorldMapScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Порталы'),
         actions: [
-          const _SoundToggle(),
           IconButton(
             icon: const Icon(Icons.backpack),
             tooltip: 'Герой: уровень и сумка',
@@ -460,39 +458,3 @@ class _WorldCardState extends State<_WorldCard>
   }
 }
 
-/// Кнопка включения/выключения звука в шапке карты миров.
-class _SoundToggle extends ConsumerStatefulWidget {
-  const _SoundToggle();
-
-  @override
-  ConsumerState<_SoundToggle> createState() => _SoundToggleState();
-}
-
-class _SoundToggleState extends ConsumerState<_SoundToggle> {
-  late bool _on;
-
-  @override
-  void initState() {
-    super.initState();
-    _on = ref.read(profileStoreProvider).soundOn;
-  }
-
-  Future<void> _toggle() async {
-    final bool newValue = !_on;
-    setState(() => _on = newValue);
-    await ref.read(profileStoreProvider).setSoundOn(newValue);
-    if (newValue) {
-      // Подтверждаем включение коротким щелчком.
-      await ref.read(soundServiceProvider).play(SoundEffect.click);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(_on ? Icons.volume_up : Icons.volume_off),
-      tooltip: _on ? 'Выключить звук' : 'Включить звук',
-      onPressed: _toggle,
-    );
-  }
-}

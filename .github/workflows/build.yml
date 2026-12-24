@@ -125,7 +125,8 @@ jobs:
                   changes.append('dependencies')
               p.write_text(t, encoding='utf-8')
               print(name, ':', ', '.join(changes) if changes else 'desugaring уже включён')
-                    PY
+          
+          PY
 
       - name: Скачать зависимости
         run: flutter pub get

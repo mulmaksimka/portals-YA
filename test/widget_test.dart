@@ -473,7 +473,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.18.0'), findsOneWidget);
+      expect(find.text('v0.18.1'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -534,7 +534,7 @@ void main() {
   );
 
   testWidgets(
-    'Кнопка звука на карте переключается и сохраняет настройку',
+    'На карте нет тумблера звука — настройка только в «Настройках»',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await tester.pumpWidget(
@@ -549,13 +549,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Порталы'), findsOneWidget);
-      expect(find.byIcon(Icons.volume_up), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.volume_up));
-      await tester.pump();
-
-      expect(find.byIcon(Icons.volume_off), findsOneWidget);
-      expect(fake.soundOn, isFalse);
+      // Тумблера звука в шапке больше нет: он дублировал настройку
+      // из «Настроек». Остаётся настройка «Звуки игры» в «Настройках».
+      expect(find.byIcon(Icons.volume_up), findsNothing);
+      // Кнопки «Герой» и «Перепройти тест» на месте.
+      expect(find.byIcon(Icons.backpack), findsOneWidget);
+      expect(find.byIcon(Icons.restart_alt), findsOneWidget);
     },
   );
 
