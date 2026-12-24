@@ -9,11 +9,11 @@ class AppVersion {
   static const String appName = 'Portals ENG.';
   static const int major = 0;
   static const int minor = 19;
-  static const int patch = 17;
-  static const int buildNumber = 44;
-  static const String version = '0.19.17';
-  static const String fullVersion = '0.19.17+44';
-  static const String displayVersion = 'v0.19.17';
+  static const int patch = 19;
+  static const int buildNumber = 46;
+  static const String version = '0.19.19';
+  static const String fullVersion = '0.19.19+46';
+  static const String displayVersion = 'v0.19.19';
   static const String releaseChannel = 'MVP';
   static const String releaseName = 'Пробуждение портала';
   static const String supportedPlatform = 'Android';

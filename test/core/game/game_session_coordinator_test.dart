@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:portals/core/game/game_failure.dart';
 import 'package:portals/core/game/game_progress_repository.dart';
 import 'package:portals/core/game/game_session_coordinator.dart';
 import 'package:portals/core/storage/profile_store.dart';
@@ -281,7 +282,13 @@ void main() {
 
       await expectLater(
         coordinator.finishLesson(session()),
-        throwsFormatException,
+        throwsA(
+          isA<GameFailure>().having(
+            (failure) => failure.type,
+            'type',
+            GameFailureType.corruptedProgress,
+          ),
+        ),
       );
 
       expect(

@@ -21,6 +21,8 @@ import '../storage/profile_keys.dart';
 import '../storage/profile_store.dart';
 import '../time/calendar_policy.dart';
 import 'daily_goal_service.dart';
+import 'game_failure.dart';
+import 'game_failure_mapper.dart';
 import 'game_progress_snapshot.dart';
 
 /// Хранилище согласованного игрового прогресса.
@@ -218,21 +220,46 @@ class GameProgressRepository {
     });
   }
 
-  Future<GameProgressSnapshot> _loadUnsafe() async {
-    final Object? raw = _profileStore.rawValue(storageKey);
+  Object? _readRawSnapshot() {
+    try {
+      return _profileStore.rawValue(storageKey);
+    } on Exception catch (error, stackTrace) {
+      throw GameFailureMapper.map(
+        error,
+        stackTrace,
+        operation: GameOperation.readProgress,
+      );
+    }
+  }
 
-    if (raw != null) {
-      final GameProgressSnapshot? saved =
+  GameProgressSnapshot _decodeSnapshot(Object raw) {
+    try {
+      final GameProgressSnapshot? snapshot =
           GameProgressSnapshot.fromMap(raw);
 
-      if (saved != null) {
-        return saved;
+      if (snapshot == null) {
+        throw const FormatException(
+          'Invalid game progress snapshot.',
+        );
       }
 
-      // Не перезаписываем повреждённый новый снимок пустыми значениями.
-      throw const FormatException(
-        'Сохранённый игровой прогресс имеет неверный формат.',
+      return snapshot;
+    } on FormatException catch (error, stackTrace) {
+      throw GameFailureMapper.map(
+        error,
+        stackTrace,
+        operation: GameOperation.decodeProgress,
       );
+    }
+  }
+
+  Future<GameProgressSnapshot> _loadUnsafe() async {
+    final Object? raw = _readRawSnapshot();
+
+    if (raw != null) {
+      // Не перезаписываем повреждённый новый снимок пустыми значениями:
+      // декодирование бросает типизированную ошибку до миграции.
+      return _decodeSnapshot(raw);
     }
 
     final GameProgressSnapshot migrated = _readLegacySnapshot();
@@ -317,8 +344,9 @@ class GameProgressRepository {
     }
 
     if (today < previous.dayKey) {
-      throw StateError(
-        'Дата устройства раньше сохранённого игрового дня.',
+      throw const GameFailure(
+        type: GameFailureType.clockRollback,
+        message: 'Проверьте дату и время на устройстве.',
       );
     }
 
@@ -332,10 +360,22 @@ class GameProgressRepository {
   Future<void> _writeSnapshot(
     GameProgressSnapshot snapshot,
   ) async {
-    await _profileStore.setRawValue(
-      storageKey,
-      snapshot.toMap(),
-    );
+    // Сериализация выполняется отдельно, чтобы ошибки модели
+    // не выдавались за ошибки физической записи.
+    final Object? data = snapshot.toMap();
+
+    try {
+      await _profileStore.setRawValue(
+        storageKey,
+        data,
+      );
+    } on Exception catch (error, stackTrace) {
+      throw GameFailureMapper.map(
+        error,
+        stackTrace,
+        operation: GameOperation.writeProgress,
+      );
+    }
   }
 
   Future<T> _serialize<T>(
