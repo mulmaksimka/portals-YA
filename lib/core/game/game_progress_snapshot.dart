@@ -159,6 +159,8 @@ class GameProgressSnapshot {
     // Известные значения dailyGoal копируются глубоко: мутация
     // результата toMap() не должна затрагивать модель (в том числе
     // .add по lessonIds), поэтому растущие копии (раздел 10.1 INC-040).
+    // Тип элементов сохраняется (List<String>), как в исходных
+    // известном карте: вызовы защитно кастуют результат.
     for (final MapEntry<String, Object?> entry
         in dailyGoal.toMap().entries) {
       goalExtensions[entry.key] =
@@ -499,6 +501,10 @@ class GameProgressSnapshot {
     }
 
     if (value is double) return value;
+
+    if (value is List<String>) {
+      return List<String>.of(value);
+    }
 
     if (value is List) {
       final List<Object?> result = <Object?>[];
