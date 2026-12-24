@@ -72,6 +72,18 @@ class ProfileStore {
   int bestScoreFor(int level, int session) =>
       _box.get('best_lvl${level}_s$session', defaultValue: 0) as int;
 
+  /// Личный рекорд тренировочной механики («Снайпер», «Тень страха»,
+  /// «Словоед»). Тренировки не двигают прогресс сессий — только
+  /// монеты, опыт и рекорд.
+  int trainingBestFor(String mode, int level) =>
+      _box.get('train_${mode}_lvl$level', defaultValue: 0) as int;
+
+  /// Хоррор-механика «Тень страха» включена? ТЗ: её можно отключить —
+  /// не всем по вкусу напряжение.
+  bool get shadowOn => _box.get('shadowOn', defaultValue: true) == true;
+
+  Future<void> setShadowOn(bool value) => _box.put('shadowOn', value);
+
   Future<void> savePlacement(String level) async {
     await _box.put('placementDone', true);
     await _box.put('level', level);
@@ -118,6 +130,23 @@ class ProfileStore {
     final List<String> legendary = legendaryWords;
     if (legendaryWord != null && !legendary.contains(legendaryWord)) {
       await _box.put('legendary', <String>[...legendary, legendaryWord]);
+    }
+  }
+
+  /// Итог тренировки: монеты, опыт и рекорд — без продвижения
+  /// по сессиям и звёздам уровня.
+  Future<void> saveTrainingResult({
+    required String mode,
+    required int level,
+    required int score,
+    required int earnedCoins,
+    required int earnedXp,
+  }) async {
+    await _box.put('coins', coins + earnedCoins);
+    await _box.put('xp', xp + earnedXp);
+    final String bestKey = 'train_${mode}_lvl$level';
+    if (score > trainingBestFor(mode, level)) {
+      await _box.put(bestKey, score);
     }
   }
 }

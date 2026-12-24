@@ -8,6 +8,9 @@ import '../../../data/dialogs_village.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'dialog_quest_screen.dart';
+import 'shadow_screen.dart';
+import 'sniper_screen.dart';
+import 'word_eater_screen.dart';
 
 /// Карта уровня Деревни новичков.
 ///
@@ -79,6 +82,42 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
     }
   }
 
+  Future<void> _openSniper() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            SniperScreen(world: widget.world, level: _level),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openShadow() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            ShadowScreen(world: widget.world, level: _level),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openWordEater() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            WordEaterScreen(world: widget.world, level: _level),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ProfileStore store = ref.watch(profileStoreProvider);
@@ -114,14 +153,17 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                 ],
               ),
             ),
-            // Выбор уровня: линейное открытие.
+            // Выбор уровня: линейное открытие. Wrap, чтобы чипы
+            // не переполняли узкий экран.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (int i = 1; i <= 3; i++)
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.only(bottom: 0),
                       child: ChoiceChip(
                         label: Text(
                           _isLevelUnlocked(store, i)
@@ -199,6 +241,36 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                     done: store.isDialogDone(_level),
                     locked: sessionsDone < 1,
                     onTap: sessionsDone >= 1 ? _openDialog : null,
+                  ),
+                  // Тренировочные механики: доступны всегда, они
+                  // закрепляют слова без продвижения по сессиям.
+                  _NodeCard(
+                    icon: Icons.gps_fixed,
+                    title: 'Снайпер',
+                    subtitle: 'Попади в верный перевод из движущихся мишеней · 10 раундов',
+                    done: false,
+                    locked: false,
+                    onTap: _openSniper,
+                  ),
+                  _NodeCard(
+                    icon: store.shadowOn
+                        ? Icons.dark_mode
+                        : Icons.dark_mode_outlined,
+                    title: 'Тень страха',
+                    subtitle: store.shadowOn
+                        ? 'Отгони тень верными ответами · 12 вопросов'
+                        : 'Выключено · включи на экране игры',
+                    done: false,
+                    locked: !store.shadowOn,
+                    onTap: store.shadowOn ? _openShadow : null,
+                  ),
+                  _NodeCard(
+                    icon: Icons.pets,
+                    title: 'Словоед',
+                    subtitle: 'Накорми Словоеда верным переводом · 3 жизни',
+                    done: false,
+                    locked: false,
+                    onTap: _openWordEater,
                   ),
                   if (stars >= 1)
                     Padding(

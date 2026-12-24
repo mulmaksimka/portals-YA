@@ -9,8 +9,11 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
 import 'package:portals/core/storage/profile_store.dart';
+import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
+import 'package:portals/features/worlds/village/training_widgets.dart';
+import 'package:portals/features/worlds/village/village_level_screen.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
 /// Фейковое хранилище профиля в памяти.
@@ -37,6 +40,7 @@ class FakeProfileStore implements ProfileStore {
     this.placementDone = false,
     this.level = 'A1',
     int sessionsDoneLevel1 = 0,
+    this.shadowOn = true,
   }) {
     if (sessionsDoneLevel1 > 0) {
       _done[1] = sessionsDoneLevel1;
@@ -71,6 +75,14 @@ class FakeProfileStore implements ProfileStore {
     voiceOn = value;
   }
 
+  @override
+  bool shadowOn = true;
+
+  @override
+  Future<void> setShadowOn(bool value) async {
+    shadowOn = value;
+  }
+
   final List<int> _dialogsDone = <int>[];
 
   @override
@@ -101,6 +113,27 @@ class FakeProfileStore implements ProfileStore {
   final Map<int, int> _stars = <int, int>{};
   final Map<int, int> _done = <int, int>{};
   final Map<String, int> _best = <String, int>{};
+  final Map<String, int> _trainBest = <String, int>{};
+
+  @override
+  int trainingBestFor(String mode, int level) =>
+      _trainBest['$mode:$level'] ?? 0;
+
+  @override
+  Future<void> saveTrainingResult({
+    required String mode,
+    required int level,
+    required int score,
+    required int earnedCoins,
+    required int earnedXp,
+  }) async {
+    coins += earnedCoins;
+    xp += earnedXp;
+    final String key = '$mode:$level';
+    if (score > trainingBestFor(mode, level)) {
+      _trainBest[key] = score;
+    }
+  }
 
   @override
   int sessionsDoneFor(int level) => _done[level] ?? 0;
@@ -242,7 +275,7 @@ void main() {
 
       expect(find.text('Portals'), findsOneWidget);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.8.1'), findsOneWidget);
+      expect(find.text('v0.9.0'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 500));
@@ -539,8 +572,7 @@ void main() {
 
   testWidgets(
     'На экране результата показывается транскрипция слов',
-    (WidgetTester tester) async {
-      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+    (WidgetTester tester) async {      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       const SessionOutcome outcome = SessionOutcome(
         level: 1,
         session: 1,
@@ -581,6 +613,191 @@ void main() {
       expect(find.text('water — вода'), findsOneWidget);
       // Фейковый словарь возвращает одну транскрипцию для всех слов.
       expect(find.textContaining('/tɛst/'), findsNWidgets(2));
+    },
+  );
+
+  test('ProfileStore хранит рекорды тренировок и настройку Тени', () async {
+    final store = ProfileStore(Hive.box('profile'));
+
+    expect(store.trainingBestFor('sniper', 1), 0);
+    expect(store.shadowOn, isTrue);
+
+    await store.saveTrainingResult(
+      mode: 'sniper',
+      level: 1,
+      score: 500,
+      earnedCoins: 250,
+      earnedXp: 166,
+    );
+    expect(store.trainingBestFor('sniper', 1), 500);
+
+    // Слабый повтор не ухудшает рекорд, но монеты начисляются.
+    await store.saveTrainingResult(
+      mode: 'sniper',
+      level: 1,
+      score: 300,
+      earnedCoins: 150,
+      earnedXp: 100,
+    );
+    expect(store.trainingBestFor('sniper', 1), 500);
+
+    await store.setShadowOn(false);
+    expect(store.shadowOn, isFalse);
+  });
+
+  /// Находит на экране английское слово текущего тренировочного раунда.
+  SprintWord? shownTrainingWord() {
+    for (final SprintWord word in villageLevels[0].allWords) {
+      if (find.text(word.en).evaluate().isNotEmpty) {
+        return word;
+      }
+    }
+    return null;
+  }
+
+  /// Возвращает текст любого неверного варианта на экране.
+  String wrongOption(WidgetTester tester, String correctRu) {
+    final Finder chips = find.byType(AnswerChip);
+    for (int i = 0; i < chips.evaluate().length; i++) {
+      final AnswerChip chip = tester.widget<AnswerChip>(chips.at(i));
+      if (chip.label != correctRu) {
+        return chip.label;
+      }
+    }
+    throw StateError('Неверный вариант не найден');
+  }
+
+  Future<void> pumpVillage(WidgetTester tester, FakeProfileStore fake) async {
+    // Увеличиваем тестовый экран: карточек тренировок теперь семь, и без
+    // этого нижние не строятся (ListView ленивый) — find и tap их не видят.
+    tester.view.physicalSize = const Size(1200, 5200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        child: MaterialApp(
+          home: VillageLevelScreen(world: worlds.first),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets(
+    'Снайпер: полное прохождение приводит на экран результата',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Снайпер'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      for (int round = 0; round < 10; round++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump();
+      }
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Снайпер'), findsOneWidget);
+      expect(find.textContaining('из 10'), findsOneWidget);
+      expect(fake.coins, greaterThan(0));
+      expect(fake.trainingBestFor('sniper', 1), greaterThan(0));
+    },
+  );
+
+  testWidgets(
+    'Тень страха: верный ответ отгоняет, неверный приближает',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Тень страха'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      // Старт: тень на расстоянии 4.
+      expect(find.text('4/10'), findsOneWidget);
+
+      // Верный ответ: тень отступает на шаг.
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump();
+      expect(find.text('5/10'), findsOneWidget);
+
+      // Неверный ответ: тень приближается обратно.
+      final SprintWord? word2 = shownTrainingWord();
+      expect(word2, isNotNull);
+      await tester.tap(find.text(wrongOption(tester, word2!.ru)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump();
+      expect(find.text('4/10'), findsOneWidget);
+      expect(fake.shadowOn, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Тень страха: механику можно выключить, карточка запирается',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.shadowOn = false;
+      await pumpVillage(tester, fake);
+
+      expect(find.text('Выключено · включи на экране игры'), findsOneWidget);
+
+      // Тап по запертой карточке не открывает игру.
+      await tester.tap(find.text('Тень страха'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('Тень совсем рядом!'), findsNothing);
+      expect(find.text('Сессия 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Словоед: верный ответ кормит, неверный отнимает жизнь',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Словоед'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.favorite), findsNWidgets(3));
+
+      // Верный ответ: +100 очков, Словоед сыт.
+      final SprintWord? word = shownTrainingWord();
+      expect(word, isNotNull);
+      await tester.tap(find.text(word!.ru));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump();
+      expect(find.text('100'), findsOneWidget);
+
+      // Неверный ответ: минус жизнь (2 из 3).
+      final SprintWord? word2 = shownTrainingWord();
+      expect(word2, isNotNull);
+      await tester.tap(find.text(wrongOption(tester, word2!.ru)));
+      await tester.pump();
+      expect(find.byIcon(Icons.favorite), findsNWidgets(2));
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump();
     },
   );
 }

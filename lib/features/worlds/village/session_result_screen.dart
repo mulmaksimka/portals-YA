@@ -16,10 +16,19 @@ class SessionResultScreen extends ConsumerStatefulWidget {
     super.key,
     required this.world,
     required this.outcome,
+    this.title,
+    this.onRetry,
   });
 
   final WorldInfo world;
   final SessionOutcome outcome;
+
+  /// Заголовок шапки. По умолчанию — «Сессия завершена» (или «Чек уровня»),
+  /// тренировочные механики передают своё название.
+  final String? title;
+
+  /// Повторить запуск. null — повторяется сессия спринта (по умолчанию).
+  final VoidCallback? onRetry;
 
   @override
   ConsumerState<SessionResultScreen> createState() =>
@@ -66,7 +75,8 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          outcome.isCheck ? 'Чек уровня' : 'Сессия завершена',
+          widget.title ??
+              (outcome.isCheck ? 'Чек уровня' : 'Сессия завершена'),
           style: textTheme.titleMedium,
         ),
         centerTitle: true,
@@ -153,11 +163,14 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
                     const Icon(Icons.monetization_on,
                         color: Colors.amberAccent, size: 28),
                     const SizedBox(width: 10),
-                    _AnimatedNumber(target: outcome.coins, suffix: 'монет'),
-                    const Spacer(),
+                    Expanded(
+                      child: _AnimatedNumber(target: outcome.coins, suffix: 'монет'),
+                    ),
                     const Icon(Icons.bolt, color: AppTheme.portalTeal, size: 28),
                     const SizedBox(width: 10),
-                    _AnimatedNumber(target: outcome.xp, suffix: 'опыта'),
+                    Expanded(
+                      child: _AnimatedNumber(target: outcome.xp, suffix: 'опыта'),
+                    ),
                   ],
                 ),
               ),
@@ -173,6 +186,10 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
                 Expanded(
                   child: FilledButton.tonal(
                     onPressed: () {
+                      if (widget.onRetry != null) {
+                        widget.onRetry!();
+                        return;
+                      }
                       Navigator.of(context).pushReplacement(
                         SoftRoute<void>(
                           builder: (BuildContext context) =>
