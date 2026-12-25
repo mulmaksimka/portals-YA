@@ -92,6 +92,23 @@ v0.19.28+55: фикс M40-16 внедрён (типосохраняющая ко
   частичная запись — возобновление рассчитано на это (backup-first).
 - Экран ошибки — минимальный; полировка UI вне границ INC-041.
 
+## 11a. Дополнение: analyze-фикс (v0.19.30+57)
+
+Run CI на v0.19.29: «Проверка кода» FAILED, 3 замечания (1 warning,
+2 info — analyze с --fatal-infos):
+- lib/main.dart:33 unused_catch_stack — в catch стек трассировки не
+  использовался; стек-параметр удалён (cause/stackTrace хранятся внутри
+  ProfileMigrationFailure);
+- test/core/storage/profile_migrations_test.dart:64
+  prefer_const_declarations — kWestOffset объявлена как const;
+- test/core/storage/profile_migrations_test.dart:470
+  no_leading_underscores_for_local_identifiers — локальная функция
+  переименована из _boxWithManyKeys в boxWithManyKeys.
+
+Логическая часть тестов не менялась. Финальная версия инкремента —
+v0.19.30+57; команда пуша: «fix(analysis): address analyzer findings in
+profile migration (INC-041)».
+
 ## 12. Готовность к INC-042
 
 INC-042 (защита от повторных наград и консолидация реестра reward events)

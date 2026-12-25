@@ -30,10 +30,10 @@ Future<void> _startWithMigrationChecks() async {
   try {
     // Миграция старых ключей при обновлении — до начала игры.
     await migrateProfileBox(box);
-  } on ProfileMigrationFailure catch (error, stackTrace) {
+  } on ProfileMigrationFailure catch (error) {
     // Необработанным исключение не становится: передаём в контролируемый
-    // экран ошибки. Технические детали (cause, stackTrace) пользователю
-    // не показываются.
+    // экран ошибки. Технические детали (cause, stackTrace внутри failure)
+    // пользователю не показываются.
     runApp(ProviderScope(child: _MigrationErrorScreen(failure: error)));
     return;
   }

@@ -61,7 +61,7 @@ const int kUtcDay = 20455;
 
 /// Смещение, при котором локальный день отличается от UTC-дня
 /// (западная зона): миграционная конвертация действительно видна.
-final Duration kWestOffset = const Duration(hours: -10);
+const Duration kWestOffset = Duration(hours: -10);
 
 final int kLocalDay =
     CalendarPolicy.localDayFromUtcDay(kUtcDay, offset: kWestOffset);
@@ -467,7 +467,7 @@ void main() {
   });
 
   group('сохранность данных (M41-31..38)', () {
-    _MemoryBox _boxWithManyKeys() {
+    _MemoryBox boxWithManyKeys() {
       final _MemoryBox box = _MemoryBox(<String, Object?>{
         ProfileKeys.schemaVersion: 2,
         ProfileKeys.xp: 320,
@@ -495,19 +495,19 @@ void main() {
     }
 
     test('M41-31: XP не изменяется', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(box.data[ProfileKeys.xp], 320);
     });
 
     test('M41-32: монеты не изменяются', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(box.data[ProfileKeys.coins], 87);
     });
 
     test('M41-33: завершённые уроки не изменяются', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(
         box.data[ProfileKeys.completedLessonIds],
@@ -516,7 +516,7 @@ void main() {
     });
 
     test('M41-34: события наград не изменяются', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(
         box.data[ProfileKeys.processedRewardEvents],
@@ -525,7 +525,7 @@ void main() {
     });
 
     test('M41-35: неизвестные ключи не изменяются', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(
         box.data['customFutureKey'],
@@ -534,7 +534,7 @@ void main() {
     });
 
     test('M41-36: snapshot INC-040 не изменяется', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       final Object? snapshot = box.data[ProfileKeys.gameProgressSnapshot];
       expect(snapshot, isA<Map<String, Object?>>());
@@ -545,7 +545,7 @@ void main() {
     });
 
     test('M41-37: будущая версия — никаких записей вообще', () async {
-      final _MemoryBox box = _boxWithManyKeys();
+      final _MemoryBox box = boxWithManyKeys();
       box.data[ProfileKeys.schemaVersion] = kProfileSchemaVersion + 1;
       final Map<String, Object?> before = box.snapshotData();
       final ProfileMigrationFailureType type = await _migrateExpectFailure(box);
