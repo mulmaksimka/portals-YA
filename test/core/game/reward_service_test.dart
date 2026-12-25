@@ -674,6 +674,9 @@ void main() {
         GameFailureType.storageWrite,
         causeContains: 'read fail',
       );
+      // Проверки отсутствия записей — после снятия перехватчика: геттеры
+      // баланса тоже читают хранилище.
+      store.failOnGet = null;
       expect(store.xp, 0);
       expect(store.coins, 0);
     });
