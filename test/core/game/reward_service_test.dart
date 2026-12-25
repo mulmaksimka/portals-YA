@@ -9,7 +9,6 @@
 // начисления, независимость событий, валидация, обрезка пробелов).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portals/core/game/game_failure.dart';
 import 'package:portals/core/game/reward_service.dart';
 import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/storage/profile_keys.dart';

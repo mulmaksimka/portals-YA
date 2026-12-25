@@ -15,7 +15,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:portals/core/game/game_failure.dart';
 import 'package:portals/core/game/lesson_completion_service.dart';
 import 'package:portals/core/game/reward_config.dart';
 import 'package:portals/core/game/reward_service.dart';

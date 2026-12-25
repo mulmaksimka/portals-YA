@@ -266,8 +266,8 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
     // баланс не меняет — RewardService единственный писатель баланса.
     try {
       await ref.read(rewardServiceProvider).grantRepeatable(
-        xp: earnedXp,
-        coins: earnedCoins,
+        xp: _earnedXp,
+        coins: _earnedCoins,
       );
     } on GameFailure catch (error) {
       // Сбой записи награды (R42-09): успех не возвращается, прогресс
