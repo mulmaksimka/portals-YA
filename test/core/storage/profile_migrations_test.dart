@@ -385,6 +385,9 @@ void main() {
       expect(box.data[ProfileKeys.schemaVersion], 2);
 
       // Повторный запуск без сбоя: миграция от исходного UTC-дня.
+      // failOnWriteNumber — абсолютный счётчик записей бокса, а не на прогон:
+      // перед повтором сбрасываем, иначе повтор снова упадёт на записи.
+      box.failOnWriteNumber = null;
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(box.data[ProfileKeys.schemaVersion], kProfileSchemaVersion);
       expect(box.data['streakLastDayUtcBackup'], kUtcDay);
@@ -403,6 +406,7 @@ void main() {
       expect(box.data[ProfileKeys.schemaVersion], 2);
 
       // Повторный запуск: источник истины — backup, не «уже локальный» день.
+      box.failOnWriteNumber = null;
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(box.data[ProfileKeys.schemaVersion], kProfileSchemaVersion);
       expect(box.data['streakLastDayUtcBackup'], kUtcDay);
@@ -427,6 +431,7 @@ void main() {
       expect(box.data[ProfileKeys.schemaVersion], 2);
 
       // Повторный запуск: локальный день не конвертируется повторно.
+      box.failOnWriteNumber = null;
       await migrateProfileBox(box, timeZoneOffset: kWestOffset);
       expect(box.data[ProfileKeys.schemaVersion], kProfileSchemaVersion);
       expect(box.data['streakLastDayUtcBackup'], kUtcDay);
