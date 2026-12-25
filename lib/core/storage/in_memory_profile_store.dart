@@ -66,9 +66,9 @@ class InMemoryProfileStore extends ProfileLogic {
   // один экземпляр хранилища одновременно передаётся полю и родителю.
   InMemoryProfileStore() : this._(InMemoryKeyValueStorage());
 
-  InMemoryProfileStore._(InMemoryKeyValueStorage storage)
+  InMemoryProfileStore._(InMemoryKeyValueStorage super.storage)
     : kv = storage,
-      super(storage, storageIdentity: storage);
+      super(storageIdentity: storage);
 
   /// Точка сбоя чтения: тест присваивает колбэк, бросающий исключение.
   set failOnGet(void Function(String key)? value) => kv.failOnGet = value;
