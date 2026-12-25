@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'app.dart';
+import 'core/theme/app_theme.dart';
 import 'core/notifications/reminder_service.dart';
 import 'core/storage/profile_keys.dart';
 import 'core/storage/profile_migrations.dart';
+import 'core/storage/profile_migration_failure.dart';
 import 'core/storage/profile_store.dart';
-import 'app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,16 +17,98 @@ Future<void> main() async {
   await Hive.initFlutter();
   await Hive.openBox(ProfileKeys.profileBoxName);
 
-  // Миграция старых ключей при обновлении — до начала игры.
-  await migrateProfileBox(Hive.box(ProfileKeys.profileBoxName));
+  await _startWithMigrationChecks();
+}
+
+/// Запуск обычного сценария приложения после успешной миграции.
+///
+/// При [ProfileMigrationFailure] обычные сервисы не запускаются:
+/// вместо игры открывается контролируемый экран ошибки (INC-041,
+/// раздел 9). Профиль не сбрасывается, box не удаляется.
+Future<void> _startWithMigrationChecks() async {
+  final Box box = Hive.box(ProfileKeys.profileBoxName);
+  try {
+    // Миграция старых ключей при обновлении — до начала игры.
+    await migrateProfileBox(box);
+  } on ProfileMigrationFailure catch (error, stackTrace) {
+    // Необработанным исключение не становится: передаём в контролируемый
+    // экран ошибки. Технические детали (cause, stackTrace) пользователю
+    // не показываются.
+    runApp(ProviderScope(child: _MigrationErrorScreen(failure: error)));
+    return;
+  }
 
   // Восстанавливаем ежедневное напоминание: планировщик выключается
   // при перезапуске устройства — перепланируем при каждом старте игры.
-  final ProfileStore store = HiveProfileStore(Hive.box(ProfileKeys.profileBoxName));
+  final ProfileStore store = HiveProfileStore(box);
   if (store.reminderOn) {
     await ReminderService.instance
         .scheduleDaily(hour: store.reminderHour, minute: store.reminderMinute);
   }
 
   runApp(const ProviderScope(child: PortalsApp()));
+}
+
+/// Минимальный безопасный экран ошибки миграции (INC-041, раздел 10).
+///
+/// Текст зависит от типа ошибки; кнопка повторной попытки показывается
+/// только для storageRead/storageWrite. Автоматический сброс профиля,
+/// очистка box и возврат к placement test запрещены.
+class _MigrationErrorScreen extends StatelessWidget {
+  const _MigrationErrorScreen({required this.failure});
+
+  final ProfileMigrationFailure failure;
+
+  String get _message {
+    switch (failure.type) {
+      case ProfileMigrationFailureType.unsupportedSchemaVersion:
+        return 'Профиль создан в более новой версии приложения.\n'
+            'Обновите приложение, чтобы продолжить.';
+      case ProfileMigrationFailureType.corruptedSchemaVersion:
+      case ProfileMigrationFailureType.corruptedStreakDay:
+      case ProfileMigrationFailureType.corruptedStreakBackup:
+        return 'Не удалось прочитать сохранённый профиль.\nВаши данные не удалены.';
+      case ProfileMigrationFailureType.storageRead:
+      case ProfileMigrationFailureType.storageWrite:
+        return 'Не удалось завершить обновление профиля.\nПовторите попытку.';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Portals',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.dark,
+      home: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  _message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (failure.canRetry) ...<Widget>[
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () async {
+                      // Повтор повторяет только обновление профиля:
+                      // обычные сервисы стартуют лишь после успеха.
+                      await _startWithMigrationChecks();
+                    },
+                    child: const Text('Повторить попытку'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

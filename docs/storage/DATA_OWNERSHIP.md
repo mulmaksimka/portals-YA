@@ -18,7 +18,7 @@
 | reviewCards | reviewQueue | ProfileLogic (запись очереди) | — | вторая SM-2-система (AUD-039-010) |
 | Неделя босса | bossDoneDay | босс-путь | — | UTC epoch-day |
 | Снимок прогресса | gameProgress | — | GameProgressRepository (единственный) | атомарная запись, очередь _serialize; схема снимка v1 (INC-040) |
-| Версия схемы профиля | schemaVersion | migrateProfileBox | — | нечисловая порча → TypeError (AUD-039-008) |
+| Версия схемы профиля | schemaVersion | migrateProfileBox | — | порча → ProfileMigrationFailure(corruptedSchemaVersion) без записи (INC-041, M41-08..15) |
 
 ## Контракт «отсутствующее vs повреждённое» (AUD-039-007)
 

@@ -1,0 +1,99 @@
+# REPORT INC-041 final
+
+Статус: **IMPLEMENTED_PENDING_VERIFICATION** (PASS запрещён до зелёного
+CI-прогона: часть обязательных runtime-gate недоступна локально).
+
+## 1. Фактический HEAD
+
+UNKNOWN: сборка v0.19.29+56 подготовлена по архиву v0.19.28+55
+(md5 e49d5238dc850319f8dbd87b58147769) поверх запушенного владельцем
+коммита v0.19.27 (run #49). Коммит INC-041 выполняет владелец (GitKraken).
+git rev-parse HEAD — NOT_RUN (нет git в среде сборки).
+
+## 2. Базовая версия
+
+v0.19.28+55 → v0.19.29+56 (pubspec, version.dart patch=29/build=56,
+widget_test v0.19.29 — бамп синхронный).
+
+## 3. Изменённые файлы
+
+- lib/core/storage/profile_migrations.dart (переписан)
+- lib/main.dart (перехват ошибки, минимальный экран)
+- test/core/storage/profile_migrations_test.dart (переписан, M41-01..38)
+- docs/storage/STORAGE_SCHEMA.md
+- docs/storage/MIGRATION_MATRIX.md
+- docs/storage/DATA_OWNERSHIP.md
+- docs/audit/INC-039/RELEASE_BLOCKERS.md
+
+## 4. Созданные файлы
+
+- lib/core/storage/profile_migration_failure.dart
+- test/core/storage/profile_migration_failure_test.dart
+- test/core/storage/profile_migrations_hive_test.dart
+- docs/tasks/INC-041.md
+- docs/tasks/REPORT_INC-041_final.md
+
+## 5. Описание реализации
+
+См. docs/tasks/INC-041.md, раздел «Реализация» (кратко: строгая проверка
+версии профиля, возобновляемая миграция стрика по backup, версия пишется
+последней, типизированная ошибка, контролируемый экран старта).
+
+## 6. Таблица M41-01..M41-38
+
+- M41-01..05 (версии: новый профиль, без версии, v1, v2, v3): PASS стат.
+- M41-06..15 (будущая/повреждённая версия): PASS стат.
+- M41-16..24 (миграция стрика: отсутствие, конвертация, backup): PASS стат.
+- M41-25..30 (прерывание и сбои): PASS стат.
+- M41-31..38 (сохранность данных): PASS стат.
+- Все статусы «стат.» = статическая реализация + эмуляция логики; финальное
+  подтверждение — flutter test в CI (см. п. 3 команды).
+- Hive-интеграционные M41-H-01..05: PASS стат.
+
+## 7. Результаты команд
+
+| Команда | Статус | Примечание |
+|---|---|---|
+| git status --short / git rev-parse HEAD | NOT_RUN | нет git в среде сборки |
+| dart format --output=none --set-exit-if-changed | NOT_RUN | нет Dart SDK |
+| flutter analyze | NOT_RUN | CI («Проверка кода») |
+| flutter test (полный) | NOT_RUN | CI («Автотесты») |
+| flutter build apk --debug | NOT_RUN | CI (сборка APK) |
+| git diff --check | NOT_RUN | нет git в среде сборки |
+
+## 8. Статус INC-040
+
+v0.19.28+55: фикс M40-16 внедрён (типосохраняющая копия List<String>),
+ждёт зелёного CI-прогона (run #50+). BLOCKER-1 не закрывался до прогона.
+
+## 9. Состояние MIG-006, MIG-008, BLOCKER-4, BLOCKER-7
+
+- MIG-006: FAIL → IMPLEMENTED_PENDING_VERIFICATION (INC-041).
+- MIG-008: RISK → IMPLEMENTED_PENDING_VERIFICATION (INC-041).
+- BLOCKER-4 (AUD-039-008): фикс внедрён; закрытие после зелёного CI.
+- BLOCKER-7 (AUD-039-009): фикс внедрён; закрытие после зелёного CI.
+
+## 10. Неподтверждённые пункты
+
+- flutter analyze / flutter test / сборка APK — только в CI.
+- Поведение экрана ошибки на реальном устройстве (визуальная приёмка
+  владельца).
+- M41-38 «сервисы не запускаются» подтверждено структурой main.dart
+  (return до запуска сервисов); автоматизированного widget-теста старта
+  нет — структура проверяется при runtime-прогоне.
+
+## 11. Оставшиеся риски
+
+- Offset миграции считается по зоне устройства на момент запуска;
+  для игрока, сменившего зону между прерванной миграцией и повтором,
+  локальный день может пересчитаться — backup защищает от двойной
+  конвертации, значения остаются согласованными.
+- Hive не транзакционен: при отключении питания между put возможна
+  частичная запись — возобновление рассчитано на это (backup-first).
+- Экран ошибки — минимальный; полировка UI вне границ INC-041.
+
+## 12. Готовность к INC-042
+
+INC-042 (защита от повторных наград и консолидация реестра reward events)
+может готовиться параллельно; включение в сборку — только после PASS
+INC-041 в CI. Файлы INC-041 не пересекаются с зоной RewardService.
