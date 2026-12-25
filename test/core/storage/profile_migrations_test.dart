@@ -424,7 +424,11 @@ void main() {
         () async {
       final _MemoryBox box = _v2BoxWithStreak();
       box.failOnWriteNumber = 3; // backup и локальный день записаны, версия нет
-      final ProfileMigrationFailureType type = await _migrateExpectFailure(box);
+      // Первый прогон тоже с kWestOffset: без явного offset на CI-раннере
+      // (таймзона UTC) локальный день совпал бы с UTC-днём и ожидание
+      // kLocalDay было бы ложным.
+      final ProfileMigrationFailureType type =
+          await _migrateExpectFailure(box, offset: kWestOffset);
       expect(type, ProfileMigrationFailureType.storageWrite);
       expect(box.data['streakLastDayUtcBackup'], kUtcDay);
       expect(box.data[ProfileKeys.streakLastDay], kLocalDay);

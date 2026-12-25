@@ -124,6 +124,22 @@ failOnWriteNumber в _MemoryBox — абсолютный счётчик запи
 Логика profile_migrations.dart не менялась. Команда пуша:
 «fix(test): reset write-failure stub between migration runs (INC-041)».
 
+## 11c. Дополнение: фикс пина таймзоны в M41-27 (v0.19.32+59)
+
+Run на v0.19.31: analyze зелёный; «Автотесты» 233 passed / 1 failed —
+M41-27, снова. Первая версия фикса (сброс failOnWriteNumber между
+прогонами) была верной, но не единственной причиной. Настоящая причина
+двойная: в первом прогоне M41-27 хелпер _migrateExpectFailure вызывался
+без offset — миграция шла с timeZoneOffset: null, а на CI-раннере
+(таймзона UTC) локальный день совпадает с UTC-днём: записывалось 20455
+при ожидании kLocalDay = 20454. В M41-25/26 это не проявлялось: в их
+первом прогоне запись streakLastDay падала и значение не записывалось.
+Фикс: первый прогон M41-27 явно пинится на kWestOffset, как и повторный
+(коммент с обоснованием). Остальные вызовы _migrateExpectFailure не
+зависят от таймзоны раннера. Логика profile_migrations.dart не менялась.
+Команда пуша: «fix(test): pin timezone offset in M41-27 interruption
+test (INC-041)».
+
 ## 12. Готовность к INC-042
 
 INC-042 (защита от повторных наград и консолидация реестра reward events)
