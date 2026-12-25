@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sound/sound_service.dart';
+import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
@@ -260,12 +261,33 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
     final int score = _chests * 100 + (bossVictory ? 300 : 0);
     final int previousBest = store.trainingBestFor('raid', widget.level);
 
+    // D-01: награда проходит через RewardService (повторяемое
+    // начисление за каждую сессию); прогресс записывается отдельно и
+    // баланс не меняет — RewardService единственный писатель баланса.
+    try {
+      await ref.read(rewardServiceProvider).grantRepeatable(
+        xp: earnedXp,
+        coins: earnedCoins,
+      );
+    } on GameFailure catch (error) {
+      // Сбой записи награды (R42-09): успех не возвращается, прогресс
+      // не сохраняем — повтор сессии начислит награду заново.
+      ref.read(soundServiceProvider).play(SoundEffect.wrong);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось начислить награду: ${error.message}'),
+        ),
+      );
+      return;
+    }
+
     await store.saveTrainingResult(
       mode: 'raid',
       level: widget.level,
       score: score,
-      earnedCoins: _earnedCoins,
-      earnedXp: _earnedXp,
+      earnedCoins: 0,
+      earnedXp: 0,
     );
 
     if (!mounted) return;

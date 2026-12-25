@@ -164,59 +164,141 @@ void main() {
   });
 
   group('регрессии легаси-наград (INC-042)', () {
-    test('M42-33: awardDialog начисляет один раз на уровень', () async {
-      await store.awardDialog(3, coins: 5, xp: 10);
-      await store.awardDialog(3, coins: 5, xp: 10);
+    test('M42-33: awardDialog больше не начисляет награду (D-01)', () async {
+      // Ненулевые наградные параметры — ArgumentError (синхронно, до
+      // записей). Награда первого диалога — через RewardService с
+      // eventId dialog:first:<level>.
+      await expectLater(
+        () => store.awardDialog(3, coins: 5, xp: 10),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(store.coins, 0);
+      expect(store.xp, 0);
 
-      expect(store.coins, 5);
-      expect(store.xp, 10);
+      await store.markDialogDone(3);
+      await store.markDialogDone(3);
       expect(store.isDialogDone(3), isTrue);
       // Дедупликация диалогов живёт в отдельных ключах, не в реестре
-      // событий: запись наград диалогов по-прежнему не пишет реестр.
+      // событий: отметка диалога по-прежнему не пишет реестр.
       expect(store.rawValue(ProfileKeys.processedRewardEvents), isNull);
     });
 
-    test('M42-34: saveBossVictory сохраняет текущую семантику', () async {
-      await store.saveBossVictory(coins: 50, xp: 120, epochDay: 20455);
+    test('M42-34: saveBossVictory записывает только отметку дня (D-01)', () async {
+      // Ненулевые наградные параметры — ArgumentError; награда за
+      // первую победу недели — через RewardService
+      // (boss:victory:<reviewDay>).
+      await expectLater(
+        () => store.saveBossVictory(coins: 50, xp: 120, epochDay: 20455),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(store.coins, 0);
+      expect(store.xp, 0);
+      expect(store.bossDoneDay, 0);
 
-      expect(store.coins, 50);
-      expect(store.xp, 120);
+      await store.saveBossVictory(coins: 0, xp: 0, epochDay: 20455);
       expect(store.bossDoneDay, 20455);
-      // Босс-путь не пишет в реестр событий наград: защита от повтора
-      // — по bossDoneDay (решение о смене владельца — INC-045).
+      // Босс-путь не пишет в реестр событий наград: дедупликация
+      // события — в реестре RewardService.
       expect(store.rawValue(ProfileKeys.processedRewardEvents), isNull);
     });
 
-    test('saveLevelResult: баланс и рекорд растут как раньше', () async {
+    test('saveLevelResult: прогресс записывается, баланс не трогается (D-01)', () async {
       await store.saveLevelResult(
         level: 1,
         session: 2,
         score: 9,
-        earnedCoins: 20,
-        earnedXp: 40,
+        earnedCoins: 0,
+        earnedXp: 0,
         isCheck: false,
         stars: 0,
         legendaryWord: null,
       );
 
-      expect(store.xp, 40);
-      expect(store.coins, 20);
+      expect(store.xp, 0);
+      expect(store.coins, 0);
       expect(store.bestScoreFor(1, 2), 9);
       expect(store.sessionsDoneFor(1), 2);
     });
 
-    test('saveTrainingResult: тренировочный путь отделён от уроков', () async {
+    test('saveTrainingResult: рекорд пишется, баланс не трогается (D-01)', () async {
       await store.saveTrainingResult(
         mode: 'sniper',
         level: 1,
         score: 80,
-        earnedCoins: 5,
-        earnedXp: 10,
+        earnedCoins: 0,
+        earnedXp: 0,
       );
 
-      expect(store.xp, 10);
-      expect(store.coins, 5);
+      expect(store.xp, 0);
+      expect(store.coins, 0);
       expect(store.trainingBestFor('sniper', 1), 80);
+    });
+  });
+
+  group('D-01: единый контур наград', () {
+    test('applyRepeatableReward начисляет каждый раз, без реестра', () async {
+      await store.applyRepeatableReward(xp: 10, coins: 5);
+      await store.applyRepeatableReward(xp: 10, coins: 5);
+
+      expect(store.xp, 20);
+      expect(store.coins, 10);
+      // Повторяемое начисление не пишет реестр событий наград.
+      expect(store.rawValue(ProfileKeys.processedRewardEvents), isNull);
+    });
+
+    test('applyRepeatableReward: отрицательные значения — ArgumentError', () async {
+      await expectLater(
+        () => store.applyRepeatableReward(xp: -1, coins: 5),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => store.applyRepeatableReward(xp: 5, coins: -1),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(store.xp, 0);
+      expect(store.coins, 0);
+    });
+
+    test('saveLevelResult/saveTrainingResult/saveBossVictory/awardDialog: '
+        'ненулевые параметры начисления запрещены', () async {
+      await expectLater(
+        () => store.saveLevelResult(
+          level: 1,
+          session: 1,
+          score: 1,
+          earnedCoins: 1,
+          earnedXp: 0,
+          isCheck: false,
+          stars: 0,
+          legendaryWord: null,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => store.saveTrainingResult(
+          mode: 'sniper',
+          level: 1,
+          score: 1,
+          earnedCoins: 0,
+          earnedXp: 1,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => store.saveBossVictory(coins: 1, xp: 0),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => store.awardDialog(1, coins: 0, xp: 1),
+        throwsA(isA<ArgumentError>()),
+      );
+      // Ни одной записи не произошло.
+      expect(store.xp, 0);
+      expect(store.coins, 0);
+      expect(store.sessionsDoneFor(1), 0);
+      expect(store.trainingBestFor('sniper', 1), 0);
+      expect(store.bossDoneDay, 0);
+      expect(store.isDialogDone(1), isFalse);
     });
   });
 

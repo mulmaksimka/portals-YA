@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dictionary/dictionary_service.dart';
+import '../../../core/game/reward_service.dart';
 import '../../../core/game/sprint_session.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/speech/speech_service.dart';
@@ -325,12 +326,33 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     final int earnedXp = _session.earnedXp;
     final int? stars = _session.stars;
 
+    // D-01: награда проходит через RewardService (повторяемое
+    // начисление за каждую сессию); прогресс записывается отдельно и
+    // баланс не меняет — RewardService единственный писатель баланса.
+    try {
+      await ref.read(rewardServiceProvider).grantRepeatable(
+        xp: earnedXp,
+        coins: earnedCoins,
+      );
+    } on GameFailure catch (error) {
+      // Сбой записи награды (R42-09): успех не возвращается, прогресс
+      // не сохраняем — повтор сессии начислит награду заново.
+      ref.read(soundServiceProvider).play(SoundEffect.wrong);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось начислить награду: ${error.message}'),
+        ),
+      );
+      return;
+    }
+
     await store.saveLevelResult(
       level: widget.level,
       session: sessionKey,
       score: _session.score,
-      earnedCoins: earnedCoins,
-      earnedXp: earnedXp,
+      earnedCoins: 0,
+      earnedXp: 0,
       isCheck: widget.isCheck,
       stars: stars ?? 0,
       legendaryWord:

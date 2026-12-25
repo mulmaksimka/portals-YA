@@ -615,4 +615,79 @@ void main() {
       expect(store.rawValue('inventory'), <String>['shield']);
     });
   });
+
+  group('grantRepeatable: повторяемые награды (D-01)', () {
+    test('начисляет каждый раз и не ведёт реестр', () async {
+      final RewardResult first = await service.grantRepeatable(
+        xp: 10,
+        coins: 5,
+      );
+      final RewardResult second = await service.grantRepeatable(
+        xp: 10,
+        coins: 5,
+      );
+
+      expect(first.wasApplied, isTrue);
+      expect(second.wasApplied, isTrue);
+      expect(store.xp, 20);
+      expect(store.coins, 10);
+      // Повторяемое начисление не пишет реестр событий наград.
+      expect(store.rawValue(ProfileKeys.processedRewardEvents), isNull);
+    });
+
+    test('отрицательные значения — ArgumentError до любых записей', () async {
+      await expectLater(
+        () => service.grantRepeatable(xp: -1, coins: 5),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        () => service.grantRepeatable(xp: 5, coins: -1),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(store.xp, 0);
+      expect(store.coins, 0);
+      expect(store.rawValue(ProfileKeys.processedRewardEvents), isNull);
+    });
+
+    test('сбой записи — storageWrite, успех не возвращается', () async {
+      store.failOnPut = (String key) =>
+          throw _TestStorageException('write fail: $key');
+
+      await _expectFailure(
+        () => service.grantRepeatable(xp: 10, coins: 5),
+        GameFailureType.storageWrite,
+        causeContains: 'write fail',
+      );
+      expect(store.xp, 0);
+      expect(store.coins, 0);
+    });
+
+    test('сбой чтения баланса — storageWrite (фаз чтения нет), без записей',
+        () async {
+      // В отличие от grant (реестр читается отдельной фазой),
+      // applyRepeatableReward читает баланс в критической секции
+      // хранилища — сбой классифицируется как storageWrite (R42-09).
+      store.failOnGet = (String key) =>
+          throw _TestStorageException('read fail: $key');
+
+      await _expectFailure(
+        () => service.grantRepeatable(xp: 10, coins: 5),
+        GameFailureType.storageWrite,
+        causeContains: 'read fail',
+      );
+      expect(store.xp, 0);
+      expect(store.coins, 0);
+    });
+
+    test('параллельные вызовы сериализуются: баланс равен сумме', () async {
+      final List<Future<RewardResult>> calls = <Future<RewardResult>>[
+        for (int i = 0; i < 10; i++)
+          service.grantRepeatable(xp: 2, coins: 1),
+      ];
+      await Future.wait(calls);
+
+      expect(store.xp, 20);
+      expect(store.coins, 10);
+    });
+  });
 }

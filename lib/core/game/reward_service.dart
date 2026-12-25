@@ -38,11 +38,18 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../storage/profile_keys.dart';
 import '../storage/profile_store.dart';
 import 'game_failure.dart';
 import 'reward_balance_policy.dart';
 import 'reward_event_id.dart';
+
+// Экраны, перехватывающие сбой начисления (D-01), видят GameFailure
+// вместе с сервисом: один импорт даёт и grant/grantRepeatable, и тип
+// ошибки. Реализация хранилища остаётся за profile_store.dart.
+export 'game_failure.dart';
 
 /// Статус выдачи награды (R42-08).
 ///
@@ -203,6 +210,63 @@ class RewardService {
     });
   }
 
+  /// Начисляет повторяемую награду (D-01): за каждую сессию
+  /// тренировки. Отличается от [grant] тем, что реестр не ведётся:
+  /// eventId нет, дедупликации нет — каждый вызов начисляет награду
+  /// заново. Писатель баланса тот же ([ProfileStore.applyRepeatableReward]),
+  /// сериализация — та же очередь операций (INC-044): порядок операций
+  /// с идемпотентными событиями не меняется.
+  ///
+  /// Валидация — до постановки в очередь и до любых записей
+  /// (R42-02/03): отрицательные значения — [ArgumentError].
+  /// При сбое записи успех не возвращается (R42-09): [GameFailure]
+  /// с типом storageWrite; повтор безопасен — награда либо не
+  /// записана, либо записана ровно один раз.
+  Future<RewardResult> grantRepeatable({
+    required int xp,
+    required int coins,
+  }) {
+    RewardBalancePolicy.validateAmount(xp, name: 'xp');
+    RewardBalancePolicy.validateAmount(coins, name: 'coins');
+
+    return _serialize(() async {
+      try {
+        final RewardApplicationResult result =
+            await _profileStore.applyRepeatableReward(
+          xp: xp,
+          coins: coins,
+        );
+
+        return RewardResult(
+          reward: Reward(xp: xp, coins: coins),
+          status: result.applied
+              ? RewardGrantStatus.applied
+              : RewardGrantStatus.alreadyProcessed,
+          totalXp: result.totalXp,
+          totalCoins: result.totalCoins,
+        );
+      } on RewardBalanceCorruptedException catch (error, stackTrace) {
+        // Повреждённый сохранённый баланс — контролируемая ошибка без
+        // сброса профиля и без записей (INC-043).
+        throw GameFailure(
+          type: GameFailureType.corruptedProgress,
+          message: 'Не удалось прочитать игровой баланс. Прогресс не удалён.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      } on Exception catch (error, stackTrace) {
+        // Сбой записи: успех не возвращается (R42-09). Исходная причина
+        // и стек сохранены. Повтор безопасен.
+        throw GameFailure(
+          type: GameFailureType.storageWrite,
+          message: 'Не удалось начислить награду за сессию. Повтор безопасен.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
+  }
+
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final Completer<T> completer = Completer<T>();
 
@@ -219,3 +283,11 @@ class RewardService {
     return completer.future;
   }
 }
+
+/// Провайдер сервиса наград (D-01): один экземпляр на контейнер
+/// Riverpod поверх того же ProfileStore, что используют экраны.
+/// Сериализация начислений действует внутри одного экземпляра:
+/// создавайте RewardService только через этот провайдер.
+final rewardServiceProvider = Provider<RewardService>((ref) {
+  return RewardService(ref.watch(profileStoreProvider));
+});

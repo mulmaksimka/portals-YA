@@ -31,6 +31,20 @@ abstract class ProfileKeyValueStore {
 ///
 /// Все ключи — только через [ProfileKeys] (файл №9 патча, адаптировано
 /// под фактические ключи проекта).
+/// D-01: единая защита от забытых легаси-начислений. Методы прогресса
+/// (saveLevelResult/saveTrainingResult/saveBossVictory/awardDialog)
+/// больше не пишут баланс: ненулевые наградные параметры — ошибка,
+/// чтобы потеря награды не оставалась незамеченной. Бросок синхронный,
+/// до постановки в очередь и до любых записей (R42-02/03).
+void _rejectNonZeroReward({required int coins, required int xp}) {
+  if (coins != 0 || xp != 0) {
+    throw ArgumentError(
+      'Награды начисляются только через RewardService (D-01): '
+      'параметры начисления должны быть нулевыми.',
+    );
+  }
+}
+
 class ProfileLogic implements ProfileStore {
   ProfileLogic(this._kv, {required Object storageIdentity})
     : _operationQueue = ProfileOperationRegistry.forStorage(storageIdentity);
@@ -100,16 +114,17 @@ class ProfileLogic implements ProfileStore {
     required int coins,
     required int xp,
   }) {
-    // Общий баланс обновляется внутри общей очереди операций
-    // хранилища (INC-044), как и начисление наград через сервис.
+    // D-01: награда за первый диалог начисляется через RewardService
+    // (eventId dialog:first:<level>); этот метод только отмечает факт.
+    // Параметры сохранены для совместимости сигнатуры; ненулевые
+    // значения запрещены (см. _rejectNonZeroReward).
+    _rejectNonZeroReward(coins: coins, xp: xp);
     return _operationQueue.run<void>(() async {
       if (isDialogDone(level)) return;
       final List<int> done =
           (_kv.get(ProfileKeys.dialogDone, defaultValue: <int>[]) as List)
               .cast<int>();
       final Map<String, dynamic> updates = <String, dynamic>{
-        ProfileKeys.coins: this.coins + coins,
-        ProfileKeys.xp: this.xp + xp,
         ProfileKeys.dialogDone: <int>[...done, level],
       };
       _applyStreakTo(updates);
@@ -226,13 +241,12 @@ class ProfileLogic implements ProfileStore {
     required int stars,
     required String? legendaryWord,
   }) {
-    // Общий баланс обновляется внутри общей очереди операций
-    // хранилища (INC-044), как и начисление наград через сервис.
+    // D-01: начисление награды перенесено в RewardService
+    // (grantRepeatable); параметры сохранены для совместимости
+    // сигнатуры, ненулевые значения запрещены.
+    _rejectNonZeroReward(coins: earnedCoins, xp: earnedXp);
     return _operationQueue.run<void>(() async {
-      final Map<String, dynamic> updates = <String, dynamic>{
-        ProfileKeys.coins: coins + earnedCoins,
-        ProfileKeys.xp: xp + earnedXp,
-      };
+      final Map<String, dynamic> updates = <String, dynamic>{};
 
       if (score > bestScoreFor(level, session)) {
         updates[ProfileKeys.bestScore(level, session)] = score;
@@ -262,13 +276,12 @@ class ProfileLogic implements ProfileStore {
     required int earnedCoins,
     required int earnedXp,
   }) {
-    // Общий баланс обновляется внутри общей очереди операций
-    // хранилища (INC-044), как и начисление наград через сервис.
+    // D-01: начисление награды перенесено в RewardService
+    // (grantRepeatable); параметры сохранены для совместимости
+    // сигнатуры, ненулевые значения запрещены.
+    _rejectNonZeroReward(coins: earnedCoins, xp: earnedXp);
     return _operationQueue.run<void>(() async {
-      final Map<String, dynamic> updates = <String, dynamic>{
-        ProfileKeys.coins: coins + earnedCoins,
-        ProfileKeys.xp: xp + earnedXp,
-      };
+      final Map<String, dynamic> updates = <String, dynamic>{};
       if (score > trainingBestFor(mode, level)) {
         updates[ProfileKeys.trainingBest(mode, level)] = score;
       }
@@ -400,12 +413,12 @@ class ProfileLogic implements ProfileStore {
     required int xp,
     int? epochDay,
   }) {
-    // Общий баланс обновляется внутри общей очереди операций
-    // хранилища (INC-044), как и начисление наград через сервис.
+    // D-01: награда за первую победу недели начисляется через
+    // RewardService (eventId boss:victory:<reviewDay>); этот метод
+    // только отмечает день. Ненулевые coins/xp запрещены.
+    _rejectNonZeroReward(coins: coins, xp: xp);
     return _operationQueue.run<void>(() async {
       final Map<String, dynamic> updates = <String, dynamic>{
-        ProfileKeys.coins: this.coins + coins,
-        ProfileKeys.xp: this.xp + xp,
         ProfileKeys.bossDoneDay:
             epochDay ?? CalendarPolicy.reviewDay(DateTime.now()),
       };
@@ -574,6 +587,46 @@ class ProfileLogic implements ProfileStore {
           ...processed,
           normalizedEventId,
         ],
+      });
+
+      return RewardApplicationResult(
+        applied: true,
+        totalXp: update.newXp,
+        totalCoins: update.newCoins,
+      );
+    });
+  }
+
+  @override
+  Future<RewardApplicationResult> applyRepeatableReward({
+    required int xp,
+    required int coins,
+  }) {
+    // Валидация до постановки в очередь и до любых записей (R42-02/03,
+    // INC-043): единая политика RewardBalancePolicy.
+    RewardBalancePolicy.validateAmount(xp, name: 'xp');
+    RewardBalancePolicy.validateAmount(coins, name: 'coins');
+
+    // Повторяемая награда (D-01): реестр не читается и не пишется,
+    // дедупликации нет — каждая сессия начисляется заново. Критическая
+    // секция в общей очереди операций (INC-044): чтение баланса и
+    // вычисление выполняются синхронно до первой await-точки, затем
+    // одна составная запись (R42-04); другие ключи не затрагиваются
+    // (R42-11).
+    return _operationQueue.run<RewardApplicationResult>(() async {
+      final int currentXp = _readRewardBalance(ProfileKeys.xp);
+      final int currentCoins = _readRewardBalance(ProfileKeys.coins);
+
+      final RewardBalanceUpdate update = RewardCalculation.calculate(
+        currentXp: currentXp,
+        currentCoins: currentCoins,
+        rewardXp: xp,
+        rewardCoins: coins,
+      );
+
+      await _kv.putAll(<String, dynamic>{
+        ProfileKeys.xp: update.newXp,
+        ProfileKeys.coins: update.newCoins,
       });
 
       return RewardApplicationResult(

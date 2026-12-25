@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
@@ -73,11 +74,26 @@ class _DialogQuestScreenState extends ConsumerState<DialogQuestScreen> {
   Future<void> _finishQuest() async {
     final ProfileStore store = ref.read(profileStoreProvider);
     _firstCompletion = !store.isDialogDone(widget.quest.level);
-    await store.awardDialog(
-      widget.quest.level,
-      coins: widget.quest.coins,
-      xp: widget.quest.xp,
-    );
+    if (_firstCompletion) {
+      // D-01: награда за первый полный диалог — идемпотентное событие
+      // (dialog:first:<level>): повторный диалог после сбоя записи
+      // отметки не удвоит награду — реестр уже содержит событие.
+      try {
+        await ref.read(rewardServiceProvider).grant(
+          eventId: 'dialog:first:${widget.quest.level}',
+          reward: Reward(xp: widget.quest.xp, coins: widget.quest.coins),
+        );
+      } on GameFailure catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Не удалось начислить награду: ${error.message}'),
+          ),
+        );
+        return;
+      }
+      await store.markDialogDone(widget.quest.level);
+    }
     setState(() => _finished = true);
   }
 

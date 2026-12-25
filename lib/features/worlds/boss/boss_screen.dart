@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sound/sound_service.dart';
 import '../../../core/game/boss_fight.dart';
+import '../../../core/game/reward_service.dart';
+import '../../../core/time/calendar_policy.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
@@ -161,7 +163,26 @@ class _BossScreenState extends ConsumerState<BossScreen> {
         } else {
           lootLine = '${item.name} · легендарный';
         }
-        await store.saveBossVictory(coins: rewardCoins, xp: rewardXp);
+        // D-01: награда за первую победу недели — идемпотентное
+        // событие с eventId по дню недели: повтор того же дня не
+        // удвоит награду даже при ретрае после сбоя записи отметки.
+        try {
+          await ref.read(rewardServiceProvider).grant(
+            eventId: 'boss:victory:'
+                '${CalendarPolicy.reviewDay(DateTime.now())}',
+            reward: Reward(xp: rewardXp, coins: rewardCoins),
+          );
+        } on GameFailure catch (error) {
+          ref.read(soundServiceProvider).play(SoundEffect.wrong);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Не удалось начислить награду: ${error.message}'),
+            ),
+          );
+          return;
+        }
+        await store.saveBossVictory(coins: 0, xp: 0);
       } else {
         lootLine = 'Тренировка: награда за эту неделю уже получена';
       }

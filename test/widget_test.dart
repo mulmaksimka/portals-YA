@@ -8,6 +8,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:portals/app.dart';
 import 'package:portals/core/dictionary/dictionary_service.dart';
+import 'package:portals/core/game/reward_service.dart';
 import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
 import 'package:portals/core/storage/in_memory_profile_store.dart';
@@ -160,9 +161,12 @@ class FakeProfileStore implements ProfileStore {
     required int coins,
     required int xp,
     int? epochDay,
-  }) async {
-    this.coins += coins;
-    this.xp += xp;
+  }) {
+    _rejectNonZeroReward(coins, xp);
+    return _doSaveBossVictory(epochDay: epochDay);
+  }
+
+  Future<void> _doSaveBossVictory({int? epochDay}) async {
     bossDoneDay = epochDay ??
         DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
     touchStreak();
@@ -246,15 +250,29 @@ class FakeProfileStore implements ProfileStore {
     }
   }
 
+  /// D-01: контракт совпадает с ProfileLogic — бросок синхронный,
+  /// до любых записей (см. тесты R3 про expectLater).
+  void _rejectNonZeroReward(int coins, int xp) {
+    if (coins != 0 || xp != 0) {
+      throw ArgumentError(
+        'Награды начисляются только через RewardService (D-01): '
+        'параметры начисления должны быть нулевыми.',
+      );
+    }
+  }
+
   @override
   Future<void> awardDialog(
     int level, {
     required int coins,
     required int xp,
-  }) async {
+  }) {
+    _rejectNonZeroReward(coins, xp);
+    return _doAwardDialog(level);
+  }
+
+  Future<void> _doAwardDialog(int level) async {
     if (isDialogDone(level)) return;
-    this.coins += coins;
-    this.xp += xp;
     await markDialogDone(level);
     touchStreak();
   }
@@ -312,9 +330,20 @@ class FakeProfileStore implements ProfileStore {
     required int score,
     required int earnedCoins,
     required int earnedXp,
+  }) {
+    _rejectNonZeroReward(earnedCoins, earnedXp);
+    return _doSaveTrainingResult(
+      mode: mode,
+      level: level,
+      score: score,
+    );
+  }
+
+  Future<void> _doSaveTrainingResult({
+    required String mode,
+    required int level,
+    required int score,
   }) async {
-    coins += earnedCoins;
-    xp += earnedXp;
     final String key = '$mode:$level';
     if (score > trainingBestFor(mode, level)) {
       _trainBest[key] = score;
@@ -359,9 +388,26 @@ class FakeProfileStore implements ProfileStore {
     required bool isCheck,
     required int stars,
     required String? legendaryWord,
+  }) {
+    _rejectNonZeroReward(earnedCoins, earnedXp);
+    return _doSaveLevelResult(
+      level: level,
+      session: session,
+      score: score,
+      isCheck: isCheck,
+      stars: stars,
+      legendaryWord: legendaryWord,
+    );
+  }
+
+  Future<void> _doSaveLevelResult({
+    required int level,
+    required int session,
+    required int score,
+    required bool isCheck,
+    required int stars,
+    required String? legendaryWord,
   }) async {
-    coins += earnedCoins;
-    xp += earnedXp;
     if (isCheck) {
       _stars[level] = max(starsFor(level), stars);
     } else {
@@ -462,6 +508,29 @@ class FakeProfileStore implements ProfileStore {
       totalCoins: this.coins,
     );
   }
+
+  @override
+  Future<RewardApplicationResult> applyRepeatableReward({
+    required int xp,
+    required int coins,
+  }) async {
+    if (xp < 0) {
+      throw ArgumentError.value(xp, 'xp', 'Не может быть отрицательным');
+    }
+    if (coins < 0) {
+      throw ArgumentError.value(coins, 'coins', 'Не может быть отрицательным');
+    }
+    if (this.xp + xp > _maxRewardTotal || this.coins + coins > _maxRewardTotal) {
+      throw ArgumentError.value(xp, 'xp', 'Баланс превысил допустимый максимум');
+    }
+    this.xp += xp;
+    this.coins += coins;
+    return RewardApplicationResult(
+      applied: true,
+      totalXp: this.xp,
+      totalCoins: this.coins,
+    );
+  }
 }
 
 void main() {
@@ -492,12 +561,16 @@ void main() {
     await store.markSessionDone(1, 1);
     expect(store.sessionsDoneFor(1), 1);
 
+    // D-01: награды через RewardService, прогресс — отдельно (без
+    // начисления; ненулевые earnedCoins/earnedXp запрещены).
+    final RewardService rewards = RewardService(store);
+    await rewards.grantRepeatable(xp: 73, coins: 130);
     await store.saveLevelResult(
       level: 1,
       session: 4,
       score: 220,
-      earnedCoins: 130,
-      earnedXp: 73,
+      earnedCoins: 0,
+      earnedXp: 0,
       isCheck: true,
       stars: 2,
       legendaryWord: 'lantern',
@@ -510,12 +583,13 @@ void main() {
     expect(store.legendaryWords, contains('lantern'));
 
     // Второй чек с меньшим результатом не ухудшает звёзды и рекорд.
+    await rewards.grantRepeatable(xp: 30, coins: 45);
     await store.saveLevelResult(
       level: 1,
       session: 4,
       score: 90,
-      earnedCoins: 45,
-      earnedXp: 30,
+      earnedCoins: 0,
+      earnedXp: 0,
       isCheck: true,
       stars: 1,
       legendaryWord: 'lantern',
@@ -525,12 +599,18 @@ void main() {
     expect(store.coins, 175);
     expect(store.legendaryWords.length, 1);
 
-    // Диалоговый квест: награда только за первый полный разговор.
+    // Диалоговый квест: награда только за первый полный разговор
+    // (идемпотентное событие dialog:first:<level>).
     expect(store.isDialogDone(1), isFalse);
-    await store.awardDialog(1, coins: 30, xp: 20);
+    await rewards.grant(
+      eventId: 'dialog:first:1',
+      reward: const Reward(xp: 20, coins: 30),
+    );
+    await store.markDialogDone(1);
     expect(store.isDialogDone(1), isTrue);
     expect(store.coins, 205);
-    await store.awardDialog(1, coins: 30, xp: 20);
+    // Повтор диалога: экран пропускает grant, отметка уже стоит.
+    await store.markDialogDone(1);
     expect(store.coins, 205);
   });
 
@@ -562,7 +642,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.48'), findsOneWidget);
+      expect(find.text('v0.19.49'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -923,24 +1003,30 @@ void main() {
     expect(store.trainingBestFor('sniper', 1), 0);
     expect(store.shadowOn, isTrue);
 
+    final RewardService rewards = RewardService(store);
+    await rewards.grantRepeatable(xp: 166, coins: 250);
     await store.saveTrainingResult(
       mode: 'sniper',
       level: 1,
       score: 500,
-      earnedCoins: 250,
-      earnedXp: 166,
+      earnedCoins: 0,
+      earnedXp: 0,
     );
     expect(store.trainingBestFor('sniper', 1), 500);
 
-    // Слабый повтор не ухудшает рекорд, но монеты начисляются.
+    // Слабый повтор не ухудшает рекорд, но награда начисляется заново
+    // (повторяемое событие, D-01).
+    await rewards.grantRepeatable(xp: 100, coins: 150);
     await store.saveTrainingResult(
       mode: 'sniper',
       level: 1,
       score: 300,
-      earnedCoins: 150,
-      earnedXp: 100,
+      earnedCoins: 0,
+      earnedXp: 0,
     );
     expect(store.trainingBestFor('sniper', 1), 500);
+    expect(store.coins, 400);
+    expect(store.xp, 266);
 
     await store.setShadowOn(false);
     expect(store.shadowOn, isFalse);
@@ -964,7 +1050,12 @@ void main() {
 
     final int coinsBefore = store.coins;
     const int dayT = 1000;
-    await store.saveBossVictory(coins: 200, xp: 150, epochDay: dayT);
+    // D-01: награда босса — идемпотентное событие, отметка дня — отдельно.
+    await RewardService(store).grant(
+      eventId: 'boss:victory:$dayT',
+      reward: const Reward(xp: 150, coins: 200),
+    );
+    await store.saveBossVictory(coins: 0, xp: 0, epochDay: dayT);
     expect(store.coins, coinsBefore + 200);
     expect(store.bossDoneDay, dayT);
 
@@ -1886,32 +1977,44 @@ void main() {
     final ProfileStore mem = InMemoryProfileStore();
 
     for (final ProfileStore store in <ProfileStore>[real, mem]) {
+      final RewardService rewards = RewardService(store);
       await store.savePlacement('A2');
+      await rewards.grantRepeatable(xp: 5, coins: 10);
       await store.saveLevelResult(
         level: 1,
         session: 1,
         score: 100,
-        earnedCoins: 10,
-        earnedXp: 5,
+        earnedCoins: 0,
+        earnedXp: 0,
         isCheck: false,
         stars: 0,
         legendaryWord: null,
       );
+      await rewards.grantRepeatable(xp: 2, coins: 3);
       await store.saveTrainingResult(
         mode: 'sniper',
         level: 1,
         score: 50,
-        earnedCoins: 3,
-        earnedXp: 2,
+        earnedCoins: 0,
+        earnedXp: 0,
       );
       await store.markDialogDone(1);
-      await store.awardDialog(2, coins: 20, xp: 10);
+      // D-01: награда первого диалога — идемпотентное событие.
+      await rewards.grant(
+        eventId: 'dialog:first:2',
+        reward: const Reward(xp: 10, coins: 20),
+      );
+      await store.markDialogDone(2);
       expect(await store.addLootItem('wooden_sword'), isTrue);
       expect(await store.addLootItem('wooden_sword'), isFalse);
       await store.toggleFavorite('cat');
       await store.addRepeatWord('dog');
       await store.scoutAnswer('cat', correct: true, now: DateTime.utc(2026, 12, 1));
-      await store.saveBossVictory(coins: 5, xp: 3, epochDay: 20000);
+      await rewards.grant(
+        eventId: 'boss:victory:20000',
+        reward: const Reward(xp: 3, coins: 5),
+      );
+      await store.saveBossVictory(coins: 0, xp: 0, epochDay: 20000);
     }
 
     // Одинаковые значения у обеих реализаций.
@@ -1970,8 +2073,8 @@ void main() {
         mode: 'sniper',
         level: 1,
         score: 10,
-        earnedCoins: 1,
-        earnedXp: 1,
+        earnedCoins: 0,
+        earnedXp: 0,
       );
       expect(fake.streak.current, 1);
 

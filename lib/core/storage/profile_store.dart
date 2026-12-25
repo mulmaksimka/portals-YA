@@ -43,7 +43,10 @@ abstract class ProfileStore {
   bool isDialogDone(int level);
   Future<void> markDialogDone(int level);
 
-  /// Награда за первый полный диалог уровня. Повтор — без награды.
+  /// Отметка первого полного диалога уровня. Баланс не меняет:
+  /// награды — только через RewardService (D-01), ненулевые coins/xp —
+  /// [ArgumentError]. Экраны вызывают grant('dialog:first:<level>'),
+  /// затем markDialogDone.
   Future<void> awardDialog(int level, {required int coins, required int xp});
 
   // ---------- Прогресс уровней ----------
@@ -53,6 +56,12 @@ abstract class ProfileStore {
   int bestScoreFor(int level, int session);
   int trainingBestFor(String mode, int level);
   Future<void> markSessionDone(int level, int session);
+
+  /// Прогресс уровня: рекорд, звёзды/сессии, легендарное слово, стрик.
+  ///
+  /// С D-01 награды начисляются ТОЛЬКО через RewardService: параметры
+  /// earnedCoins/earnedXp сохранены для совместимости сигнатуры, но
+  /// баланс не меняют. Ненулевые значения — [ArgumentError].
   Future<void> saveLevelResult({
     required int level,
     required int session,
@@ -64,8 +73,12 @@ abstract class ProfileStore {
     required String? legendaryWord,
   });
 
-  /// Итог тренировки: монеты, опыт и рекорд — без продвижения
+  /// Итог тренировки: рекорд и стрик — без продвижения
   /// по сессиям и звёздам уровня.
+  ///
+  /// С D-01 награды начисляются ТОЛЬКО через RewardService: параметры
+  /// earnedCoins/earnedXp сохранены для совместимости сигнатуры, но
+  /// баланс не меняют. Ненулевые значения — [ArgumentError].
   Future<void> saveTrainingResult({
     required String mode,
     required int level,
@@ -109,6 +122,10 @@ abstract class ProfileStore {
   // ---------- Босс ----------
   int get bossDoneDay;
   bool isBossReady({DateTime? now});
+
+  /// Отметка победы над боссом (bossDoneDay) и стрик. Баланс не меняет:
+  /// награды — только через RewardService (D-01), ненулевые coins/xp —
+  /// [ArgumentError].
   Future<void> saveBossVictory({
     required int coins,
     required int xp,
@@ -156,6 +173,18 @@ abstract class ProfileStore {
   /// Реестр не обрезается (R42-07, вариант «без удаления»).
   Future<RewardApplicationResult> applyRewardEvent({
     required String eventId,
+    required int xp,
+    required int coins,
+  });
+
+  /// Повторяемое начисление награды без eventId (D-01): реестр не
+  /// читается и не пишется, дедупликации нет — каждый вызов начисляет
+  /// заново. Критическая секция в общей очереди операций и одна
+  /// составная запись (putAll) — как в [applyRewardEvent] (R42-04,
+  /// INC-044); другие ключи не затрагиваются (R42-11). Отрицательные
+  /// значения — [ArgumentError]; повреждённый баланс —
+  /// [RewardBalanceCorruptedException] без сброса данных.
+  Future<RewardApplicationResult> applyRepeatableReward({
     required int xp,
     required int coins,
   });

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sound/sound_service.dart';
+import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
@@ -169,12 +170,33 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
     final int earnedCoins = _score ~/ 2;
     final int earnedXp = _score ~/ 3;
 
+    // D-01: награда проходит через RewardService (повторяемое
+    // начисление за каждую сессию); прогресс записывается отдельно и
+    // баланс не меняет — RewardService единственный писатель баланса.
+    try {
+      await ref.read(rewardServiceProvider).grantRepeatable(
+        xp: earnedXp,
+        coins: earnedCoins,
+      );
+    } on GameFailure catch (error) {
+      // Сбой записи награды (R42-09): успех не возвращается, прогресс
+      // не сохраняем — повтор сессии начислит награду заново.
+      ref.read(soundServiceProvider).play(SoundEffect.wrong);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось начислить награду: ${error.message}'),
+        ),
+      );
+      return;
+    }
+
     await store.saveTrainingResult(
       mode: 'wordEater',
       level: widget.level,
       score: _score,
-      earnedCoins: earnedCoins,
-      earnedXp: earnedXp,
+      earnedCoins: 0,
+      earnedXp: 0,
     );
 
     if (!mounted) return;
