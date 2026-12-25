@@ -1,14 +1,25 @@
 import 'dart:math';
 
+import '../game/reward_balance_policy.dart';
+import '../game/reward_calculation.dart';
+import '../game/reward_event_id.dart';
 import '../time/calendar_policy.dart';
 import '../time/streaks.dart';
 import 'profile_keys.dart';
+import 'profile_operation_queue.dart';
+import 'profile_operation_registry.dart';
 import 'profile_store.dart';
 
 /// Простая пара «ключ–значение», за которой спрятан реальный склад
 /// данных: Hive — в приложении, карта в памяти — в тестах.
 abstract class ProfileKeyValueStore {
   dynamic get(String key, {dynamic defaultValue});
+
+  /// Есть ли ключ в хранилище (INC-043): различает «ключа нет» и
+  /// «ключ сохранён со значением null» — Hive возвращает null в обоих
+  /// случаях. Для реестра событий наград это разные состояния.
+  bool containsKey(String key);
+
   Future<void> put(String key, dynamic value);
   Future<void> putAll(Map<String, dynamic> entries);
 }
@@ -21,9 +32,16 @@ abstract class ProfileKeyValueStore {
 /// Все ключи — только через [ProfileKeys] (файл №9 патча, адаптировано
 /// под фактические ключи проекта).
 class ProfileLogic implements ProfileStore {
-  ProfileLogic(this._kv);
+  ProfileLogic(this._kv, {required Object storageIdentity})
+    : _operationQueue = ProfileOperationRegistry.forStorage(storageIdentity);
 
   final ProfileKeyValueStore _kv;
+
+  /// Общая очередь операций одного хранилища (INC-044). Идентификатор —
+  /// фактический объект хранилища (Hive Box / in-memory KV), поэтому
+  /// экземпляры ProfileLogic поверх одного хранилища сериализуются
+  /// между собой, а не только внутри своего экземпляра.
+  final ProfileOperationQueue _operationQueue;
 
   @override
   bool get placementDone =>
@@ -81,18 +99,22 @@ class ProfileLogic implements ProfileStore {
     int level, {
     required int coins,
     required int xp,
-  }) async {
-    if (isDialogDone(level)) return;
-    final List<int> done =
-        (_kv.get(ProfileKeys.dialogDone, defaultValue: <int>[]) as List)
-            .cast<int>();
-    final Map<String, dynamic> updates = <String, dynamic>{
-      ProfileKeys.coins: this.coins + coins,
-      ProfileKeys.xp: this.xp + xp,
-      ProfileKeys.dialogDone: <int>[...done, level],
-    };
-    _applyStreakTo(updates);
-    await _kv.putAll(updates);
+  }) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<void>(() async {
+      if (isDialogDone(level)) return;
+      final List<int> done =
+          (_kv.get(ProfileKeys.dialogDone, defaultValue: <int>[]) as List)
+              .cast<int>();
+      final Map<String, dynamic> updates = <String, dynamic>{
+        ProfileKeys.coins: this.coins + coins,
+        ProfileKeys.xp: this.xp + xp,
+        ProfileKeys.dialogDone: <int>[...done, level],
+      };
+      _applyStreakTo(updates);
+      await _kv.putAll(updates);
+    });
   }
 
   @override
@@ -203,29 +225,33 @@ class ProfileLogic implements ProfileStore {
     required bool isCheck,
     required int stars,
     required String? legendaryWord,
-  }) async {
-    final Map<String, dynamic> updates = <String, dynamic>{
-      ProfileKeys.coins: coins + earnedCoins,
-      ProfileKeys.xp: xp + earnedXp,
-    };
+  }) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<void>(() async {
+      final Map<String, dynamic> updates = <String, dynamic>{
+        ProfileKeys.coins: coins + earnedCoins,
+        ProfileKeys.xp: xp + earnedXp,
+      };
 
-    if (score > bestScoreFor(level, session)) {
-      updates[ProfileKeys.bestScore(level, session)] = score;
-    }
+      if (score > bestScoreFor(level, session)) {
+        updates[ProfileKeys.bestScore(level, session)] = score;
+      }
 
-    if (isCheck) {
-      updates[ProfileKeys.levelStars(level)] = max(starsFor(level), stars);
-    } else if (session > sessionsDoneFor(level)) {
-      updates[ProfileKeys.levelDone(level)] = session;
-    }
+      if (isCheck) {
+        updates[ProfileKeys.levelStars(level)] = max(starsFor(level), stars);
+      } else if (session > sessionsDoneFor(level)) {
+        updates[ProfileKeys.levelDone(level)] = session;
+      }
 
-    final List<String> legendary = legendaryWords;
-    if (legendaryWord != null && !legendary.contains(legendaryWord)) {
-      updates[ProfileKeys.legendary] = <String>[...legendary, legendaryWord];
-    }
+      final List<String> legendary = legendaryWords;
+      if (legendaryWord != null && !legendary.contains(legendaryWord)) {
+        updates[ProfileKeys.legendary] = <String>[...legendary, legendaryWord];
+      }
 
-    _applyStreakTo(updates);
-    await _kv.putAll(updates);
+      _applyStreakTo(updates);
+      await _kv.putAll(updates);
+    });
   }
 
   @override
@@ -235,16 +261,20 @@ class ProfileLogic implements ProfileStore {
     required int score,
     required int earnedCoins,
     required int earnedXp,
-  }) async {
-    final Map<String, dynamic> updates = <String, dynamic>{
-      ProfileKeys.coins: coins + earnedCoins,
-      ProfileKeys.xp: xp + earnedXp,
-    };
-    if (score > trainingBestFor(mode, level)) {
-      updates[ProfileKeys.trainingBest(mode, level)] = score;
-    }
-    _applyStreakTo(updates);
-    await _kv.putAll(updates);
+  }) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<void>(() async {
+      final Map<String, dynamic> updates = <String, dynamic>{
+        ProfileKeys.coins: coins + earnedCoins,
+        ProfileKeys.xp: xp + earnedXp,
+      };
+      if (score > trainingBestFor(mode, level)) {
+        updates[ProfileKeys.trainingBest(mode, level)] = score;
+      }
+      _applyStreakTo(updates);
+      await _kv.putAll(updates);
+    });
   }
 
   @override
@@ -369,14 +399,19 @@ class ProfileLogic implements ProfileStore {
     required int coins,
     required int xp,
     int? epochDay,
-  }) async {
-    final Map<String, dynamic> updates = <String, dynamic>{
-      ProfileKeys.coins: this.coins + coins,
-      ProfileKeys.xp: this.xp + xp,
-      ProfileKeys.bossDoneDay: epochDay ?? CalendarPolicy.reviewDay(DateTime.now()),
-    };
-    _applyStreakTo(updates);
-    await _kv.putAll(updates);
+  }) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<void>(() async {
+      final Map<String, dynamic> updates = <String, dynamic>{
+        ProfileKeys.coins: this.coins + coins,
+        ProfileKeys.xp: this.xp + xp,
+        ProfileKeys.bossDoneDay:
+            epochDay ?? CalendarPolicy.reviewDay(DateTime.now()),
+      };
+      _applyStreakTo(updates);
+      await _kv.putAll(updates);
+    });
   }
 
   // ---------- Универсальное хранилище (файлы №12–13 патча) ----------
@@ -423,30 +458,129 @@ class ProfileLogic implements ProfileStore {
 
   // ---------- Начисление ресурсов (сервис наград) ----------
   @override
-  Future<int> addCoins(int amount) async {
-    if (amount < 0) {
-      throw ArgumentError.value(
-        amount,
-        'amount',
-        'Начисление не может быть отрицательным.',
-      );
-    }
-    final int updated = coins + amount;
-    await _kv.put(ProfileKeys.coins, updated);
-    return updated;
+  Future<int> addCoins(int amount) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<int>(() async {
+      if (amount < 0) {
+        throw ArgumentError.value(
+          amount,
+          'amount',
+          'Начисление не может быть отрицательным.',
+        );
+      }
+      final int updated = coins + amount;
+      await _kv.put(ProfileKeys.coins, updated);
+      return updated;
+    });
   }
 
   @override
-  Future<int> addXp(int amount) async {
-    if (amount < 0) {
-      throw ArgumentError.value(
-        amount,
-        'amount',
-        'Начисление не может быть отрицательным.',
-      );
+  Future<int> addXp(int amount) {
+    // Общий баланс обновляется внутри общей очереди операций
+    // хранилища (INC-044), как и начисление наград через сервис.
+    return _operationQueue.run<int>(() async {
+      if (amount < 0) {
+        throw ArgumentError.value(
+          amount,
+          'amount',
+          'Начисление не может быть отрицательным.',
+        );
+      }
+      final int updated = xp + amount;
+      await _kv.put(ProfileKeys.xp, updated);
+      return updated;
+    });
+  }
+
+  // ---------- Идемпотентное начисление наград (INC-042/043/044/045) ----------
+
+  /// Читает сохранённый баланс для начисления награды (INC-043).
+  ///
+  /// Отсутствие ключа — легитимное начальное состояние (ноль);
+  /// сохранённое значение неверного типа или вне допустимого диапазона —
+  /// [RewardBalanceCorruptedException]: повреждённые данные не сбрасываются
+  /// и не заменяются автоматически (DEC-013).
+  int _readRewardBalance(String key) {
+    if (!_kv.containsKey(key)) {
+      return 0;
     }
-    final int updated = xp + amount;
-    await _kv.put(ProfileKeys.xp, updated);
-    return updated;
+    final Object? raw = _kv.get(key);
+    return RewardBalancePolicy.decodeBalance(raw, name: key);
+  }
+
+  @override
+  Future<RewardApplicationResult> applyRewardEvent({
+    required String eventId,
+    required int xp,
+    required int coins,
+  }) {
+    // Валидация до постановки в очередь и до любых записей (R42-02/03,
+    // INC-043): единая политика RewardEventId и RewardBalancePolicy.
+    final String normalizedEventId = RewardEventId.normalize(eventId);
+    RewardBalancePolicy.validateAmount(xp, name: 'xp');
+    RewardBalancePolicy.validateAmount(coins, name: 'coins');
+
+    // Критическая секция (R42-04, INC-044): чтение реестра и баланса,
+    // проверка дедупликации и вычисление новых значений выполняются
+    // внутри общей очереди операций хранилища — синхронно до первой
+    // await-точки — затем одна составная запись (putAll). Вложенный
+    // вызов из уже выполняющейся операции очереди (например,
+    // завершение урока → grant) выполняется немедленно и не меняет
+    // порядок операций.
+    return _operationQueue.run<RewardApplicationResult>(() async {
+      final bool registryExists =
+          _kv.containsKey(ProfileKeys.processedRewardEvents);
+      final Object? rawRegistry =
+          registryExists ? _kv.get(ProfileKeys.processedRewardEvents) : null;
+      final Set<String> processed = decodeRewardRegistry(
+        rawRegistry,
+        keyExists: registryExists,
+      );
+
+      final int currentXp = _readRewardBalance(ProfileKeys.xp);
+      final int currentCoins = _readRewardBalance(ProfileKeys.coins);
+
+      if (processed.contains(normalizedEventId)) {
+        // Повтор того же eventId: баланс не меняется (R42-01).
+        return RewardApplicationResult(
+          applied: false,
+          totalXp: currentXp,
+          totalCoins: currentCoins,
+        );
+      }
+
+      // Чистое вычисление баланса без обращений к хранилищу (INC-045).
+      final RewardBalanceUpdate update = RewardCalculation.calculate(
+        currentXp: currentXp,
+        currentCoins: currentCoins,
+        rewardXp: xp,
+        rewardCoins: coins,
+      );
+
+      // Одна составная запись: XP + монеты + реестр (R42-04). Другие
+      // ключи не затрагиваются (R42-11): стрик, уроки, ежедневная цель,
+      // неизвестные ключи и снимок остаются неизменными. putAll не
+      // считается Hive-транзакцией — риск прерывания процесса
+      // задокументирован (DEC-013); повтор безопасен благодаря
+      // идемпотентности.
+      await _kv.putAll(<String, dynamic>{
+        ProfileKeys.xp: update.newXp,
+        ProfileKeys.coins: update.newCoins,
+        // Новый список (не toList(growable: false)..add): фиксированный
+        // список запрещает изменение длины — реестр должен расти
+        // (DEC-013). Найдено ревью PRE-043-001.
+        ProfileKeys.processedRewardEvents: <String>[
+          ...processed,
+          normalizedEventId,
+        ],
+      });
+
+      return RewardApplicationResult(
+        applied: true,
+        totalXp: update.newXp,
+        totalCoins: update.newCoins,
+      );
+    });
   }
 }

@@ -142,6 +142,93 @@ abstract class ProfileStore {
   /// Добавляет опыт и возвращает новое значение. Отрицательные
   /// значения запрещены: бросает ArgumentError.
   Future<int> addXp(int amount);
+
+  /// Идемпотентное применение награды (INC-042, R42-01/04/05).
+  ///
+  /// Проверяет eventId в авторитетном реестре
+  /// [ProfileKeys.processedRewardEvents] и при отсутствии события
+  /// записывает одним составным обновлением (putAll): новые XP, новые
+  /// монеты и ID события. Повтор того же eventId не меняет баланс и
+  /// возвращает applied=false (уже обработано).
+  ///
+  /// Повреждённый реестр (не список строк) —
+  /// [RewardRegistryCorruptedException] без каких-либо записей.
+  /// Реестр не обрезается (R42-07, вариант «без удаления»).
+  Future<RewardApplicationResult> applyRewardEvent({
+    required String eventId,
+    required int xp,
+    required int coins,
+  });
+}
+
+/// Результат идемпотентного применения награды (INC-042, R42-08).
+///
+/// applied=true — награда применена одной согласованной записью;
+/// applied=false — событие уже было обработано ранее, баланс не менялся.
+class RewardApplicationResult {
+  const RewardApplicationResult({
+    required this.applied,
+    required this.totalXp,
+    required this.totalCoins,
+  });
+
+  final bool applied;
+  final int totalXp;
+  final int totalCoins;
+}
+
+/// Реестр обработанных событий наград повреждён (INC-042, R42-06).
+///
+/// Это ошибка читаемости данных, а не сбоя хранилища: профиль НЕ
+/// сбрасывается и НЕ очищается, записи не происходит. Данные остаются
+/// как есть; восстановление возможно только после устранения повреждения.
+class RewardRegistryCorruptedException implements Exception {
+  const RewardRegistryCorruptedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'RewardRegistryCorruptedException: $message';
+}
+
+/// Разбирает реестр обработанных событий наград (INC-042/043).
+///
+/// - null — ключ отсутствует: событие ещё не было записано, возвращается
+///   пустой набор (легитимное начальное состояние, R42-06);
+/// - null при СУЩЕСТВУЮЩЕМ ключе ([keyExists] == true) — повреждение
+///   (правило INC-043; политика предложена, см. docs/DECISIONS.md);
+/// - Iterable — каждый элемент обязан быть строкой; не-String считается
+///   повреждением и бросает [RewardRegistryCorruptedException];
+/// - элементы нормализуются обрезкой внешних пробелов (RewardEventId,
+///   R42-02/R42-12); пустые и пробельные строки отбрасываются,
+///   дубликаты схлопываются (M42-05): в реестре каждый ID хранится
+///   один раз;
+/// - любой другой тип значения — повреждение.
+Set<String> decodeRewardRegistry(Object? raw, {bool? keyExists}) {
+  if (raw == null) {
+    if (keyExists == true) {
+      throw const RewardRegistryCorruptedException(
+        'Реестр событий наград повреждён: ключ существует, но значение null.',
+      );
+    }
+    return <String>{};
+  }
+  if (raw is! Iterable) {
+    throw const RewardRegistryCorruptedException(
+      'Реестр событий наград повреждён: ожидается список строк.',
+    );
+  }
+  final Set<String> result = <String>{};
+  for (final Object? item in raw) {
+    if (item is! String) {
+      throw RewardRegistryCorruptedException(
+        'Реестр событий наград повреждён: элемент «$item» не является строкой.',
+      );
+    }
+    final String normalized = item.trim();
+    if (normalized.isNotEmpty) result.add(normalized);
+  }
+  return result;
 }
 
 /// Провайдер профиля: приложение получает HiveProfileStore, тесты

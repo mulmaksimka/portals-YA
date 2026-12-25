@@ -2,6 +2,33 @@ import 'dart:math';
 
 import '../../../data/words_village.dart';
 
+/// Сборка вариантов ответа: правильный перевод плюс уникальные
+/// отвлекающие из пула. Устойчива к пулам меньше optionCount:
+/// недостающие варианты не добираются в бесконечном цикле.
+List<String> _buildOptions({
+  required String correct,
+  required List<SprintWord> pool,
+  required int optionCount,
+  required Random rnd,
+}) {
+  final Set<String> seen = <String>{correct};
+  final List<String> distractors = <String>[
+    for (final SprintWord word in pool)
+      if (seen.add(word.ru)) word.ru,
+  ]..shuffle(rnd);
+  final int needed = optionCount - 1;
+  // optionCount <= 1 (и любой некорректный <= 0) — только правильный
+  // вариант, без RangeError.
+  if (needed <= 0) {
+    return <String>[correct];
+  }
+  final List<String> limited = distractors.length < needed
+      ? distractors
+      : distractors.sublist(0, needed);
+  final List<String> options = <String>[correct, ...limited]..shuffle(rnd);
+  return options;
+}
+
 /// Раунд тренировки: слово и варианты перевода.
 class TrainingRound {
   const TrainingRound({
@@ -32,14 +59,12 @@ List<TrainingRound> buildTrainingRounds({
   final List<TrainingRound> rounds = <TrainingRound>[];
   for (int i = 0; i < count; i++) {
     final SprintWord word = pool[i % pool.length];
-    final List<String> options = <String>[word.ru];
-    while (options.length < optionCount) {
-      final SprintWord other = pool[rnd.nextInt(pool.length)];
-      if (!options.contains(other.ru)) {
-        options.add(other.ru);
-      }
-    }
-    options.shuffle(rnd);
+    final List<String> options = _buildOptions(
+      correct: word.ru,
+      pool: pool,
+      optionCount: optionCount,
+      rnd: rnd,
+    );
     rounds.add(TrainingRound(
       word: word,
       options: List<String>.of(options),
@@ -65,14 +90,12 @@ List<TrainingRound> buildScoutRounds({
   for (final String en in dueWords) {
     final SprintWord? word = byEn[en];
     if (word == null) continue;
-    final List<String> options = <String>[word.ru];
-    while (options.length < optionCount) {
-      final SprintWord other = optionPool[rnd.nextInt(optionPool.length)];
-      if (!options.contains(other.ru)) {
-        options.add(other.ru);
-      }
-    }
-    options.shuffle(rnd);
+    final List<String> options = _buildOptions(
+      correct: word.ru,
+      pool: optionPool,
+      optionCount: optionCount,
+      rnd: rnd,
+    );
     rounds.add(TrainingRound(
       word: word,
       options: List<String>.of(options),
@@ -97,14 +120,12 @@ List<TrainingRound> buildMixedRounds({
   final List<TrainingRound> rounds = <TrainingRound>[];
   for (int i = 0; i < count; i++) {
     final SprintWord word = pool[i % pool.length];
-    final List<String> options = <String>[word.ru];
-    while (options.length < optionCount) {
-      final SprintWord other = pool[rnd.nextInt(pool.length)];
-      if (!options.contains(other.ru)) {
-        options.add(other.ru);
-      }
-    }
-    options.shuffle(rnd);
+    final List<String> options = _buildOptions(
+      correct: word.ru,
+      pool: pool,
+      optionCount: optionCount,
+      rnd: rnd,
+    );
     rounds.add(TrainingRound(
       word: word,
       options: List<String>.of(options),

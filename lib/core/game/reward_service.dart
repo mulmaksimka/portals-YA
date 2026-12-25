@@ -1,16 +1,56 @@
-/// Начисление наград (файл №13 патча второго асистента).
+/// Начисление наград (INC-042: идемпотентное начисление и единый
+/// авторитетный реестр).
 ///
-/// Интегрирован под фактические имена проекта: опыт называется `xp`
-/// (не `experience`), начисление — через ProfileStore.addXp/addCoins.
+/// Интегрировано под фактические имена проекта: опыт называется `xp`
+/// (не `experience`), начисление — через ProfileStore.
 ///
-/// Сервис отделяет игровую награду от конкретного экрана. Он начисляет
-/// опыт и монеты один раз на событие, если вызывающая сторона передаёт
-/// стабильный уникальный eventId.
-
+/// Авторитетный реестр обработанных событий —
+/// ProfileKeys.processedRewardEvents (R42-05, INC-042): снапшот
+/// игрового прогресса в выдаче наград не участвует и не объединяется
+/// с легаси-реестром (R42-06).
+///
+/// Документированные гарантии:
+/// - один и тот же валидный eventId применяется не более одного раза
+///   (R42-01);
+/// - XP, монеты и ID события записываются одним составным обновлением
+///   (putAll), а не последовательными записями (R42-04); putAll не
+///   считается Hive-транзакцией — оставшийся риск прерывания процесса
+///   документирован, повтор безопасен благодаря идемпотентности;
+/// - операции сериализуются через общую очередь операций хранилища
+///   (INC-044): очередь одна на фактический объект хранилища
+///   (ProfileOperationRegistry.forStorage — Hive Box / in-memory KV),
+///   поэтому экземпляры сервиса поверх одного хранилища защищают друг
+///   от друга в пределах изолята (усиление R42-10, M42-20);
+///   межпроцессной защиты не заявляется;
+/// - сохранённый баланс читается через общую политику
+///   RewardBalancePolicy: повреждённый баланс —
+///   [RewardBalanceCorruptedException] → GameFailure.corruptedProgress
+///   без сброса данных (INC-043);
+/// - при сбое записи/чтения успех не возвращается; исходная причина и
+///   стек сохраняются в типизированной ошибке (R42-09); повтор безопасен:
+///   событие либо не записано, либо уже учтено;
+/// - идентификаторы существующего контракта нормализуются только
+///   обрезкой краевых пробелов (существующее поведение, тесты и
+///   документация; R42-02/R42-12) — иного изменения формата нет;
+/// - реестр не обрезается (R42-07, выбранный вариант «без удаления»,
+///   описание роста — docs/tasks/INC-042.md).
 library;
+
+import 'dart:async';
 
 import '../storage/profile_keys.dart';
 import '../storage/profile_store.dart';
+import 'game_failure.dart';
+import 'reward_balance_policy.dart';
+import 'reward_event_id.dart';
+
+/// Статус выдачи награды (R42-08).
+///
+/// rejectedInvalidInput и failedStorage не передаются в результате:
+/// в проекте это типизированные исключения — [ArgumentError] для
+/// некорректного ввода (бросается до любых записей) и [GameFailure]
+/// для сбоя хранилища. Второй несогласованный тип результата не вводится.
+enum RewardGrantStatus { applied, alreadyProcessed }
 
 /// Награда за игровое действие.
 class Reward {
@@ -34,93 +74,148 @@ class Reward {
 }
 
 /// Результат выдачи награды.
+///
+/// [status] однозначно различает «применено» и «событие уже
+/// обрабатывалось» (R42-08); [wasApplied] сохранён для обратной
+/// совместимости существующего контракта (R42-12).
 class RewardResult {
   const RewardResult({
     required this.reward,
-    required this.wasApplied,
+    required this.status,
     required this.totalXp,
     required this.totalCoins,
   });
 
   final Reward reward;
-  final bool wasApplied;
+  final RewardGrantStatus status;
   final int totalXp;
   final int totalCoins;
+
+  bool get wasApplied => status == RewardGrantStatus.applied;
 }
 
 /// Выдаёт награды и защищает от повторного начисления.
 ///
-/// Для дедупликации хранится набор уже обработанных `eventId`.
 /// Идентификатор события должен сохраняться при повторной попытке
 /// отправить результат, например `lesson:lesson_01:attempt_42`.
+/// Идентификатор с нулевой наградой также фиксируется в реестре:
+/// тот же ID позже не даст применить ненулевую награду (M42-06).
 class RewardService {
   RewardService(this._profileStore);
 
   final ProfileStore _profileStore;
 
-  static const int _maxRememberedEvents = 2000;
+  /// Последовательный исполнитель операций текущего экземпляра (R42-10).
+  Future<void> _queue = Future<void>.value();
 
   Future<RewardResult> grant({
     required String eventId,
     required Reward reward,
-  }) async {
-    final String id = eventId.trim();
-    if (id.isEmpty) {
-      throw ArgumentError.value(
-        eventId,
-        'eventId',
-        'Идентификатор события не может быть пустым.',
-      );
-    }
+  }) {
+    // Валидация до постановки в очередь и до любых записей (R42-02/03,
+    // INC-043): единая политика RewardEventId и RewardBalancePolicy.
+    final String id = RewardEventId.normalize(eventId);
+    RewardBalancePolicy.validateAmount(reward.xp, name: 'xp');
+    RewardBalancePolicy.validateAmount(reward.coins, name: 'coins');
     reward.validate();
 
-    final Set<String> processed = _readProcessedEvents();
-    if (processed.contains(id)) {
-      return RewardResult(
-        reward: reward,
-        wasApplied: false,
-        totalXp: _profileStore.xp,
-        totalCoins: _profileStore.coins,
-      );
-    }
+    return _serialize(() async {
+      // Фаза чтения: реестр читается отдельно, чтобы сбой чтения
+      // классифицировался как storageRead (R42-09, M42-13). Решение о
+      // дедупликации всё равно принимает хранилище: applyRewardEvent
+      // перечитывает реестр в той же синхронной критической секции.
+      Set<String> registry;
+      try {
+        registry = decodeRewardRegistry(
+          _profileStore.rawValue(ProfileKeys.processedRewardEvents),
+        );
+        if (registry.contains(id)) {
+          return RewardResult(
+            reward: reward,
+            status: RewardGrantStatus.alreadyProcessed,
+            totalXp: _profileStore.xp,
+            totalCoins: _profileStore.coins,
+          );
+        }
+      } on RewardRegistryCorruptedException catch (error, stackTrace) {
+        // Повреждённый реестр — контролируемая ошибка без сброса
+        // профиля и без записей (R42-06, M42-22).
+        throw GameFailure(
+          type: GameFailureType.corruptedProgress,
+          message: 'Не удалось прочитать реестр событий наград.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      } on Exception catch (error, stackTrace) {
+        throw GameFailure(
+          type: GameFailureType.storageRead,
+          message: 'Не удалось прочитать реестр событий наград.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      }
 
-    // Сначала сохраняем отметку события, чтобы повторный вызов
-    // после частичной ошибки не выдал награду второй раз.
-    processed.add(id);
-    final List<String> bounded = processed
-        .toList(growable: false)
-        .reversed
-        .take(_maxRememberedEvents)
-        .toList(growable: false);
-    await _profileStore.setRawValue(
-      ProfileKeys.processedRewardEvents,
-      bounded,
-    );
+      // Фаза записи: один putAll (XP + монеты + реестр) внутри
+      // хранилища (R42-04).
+      try {
+        final RewardApplicationResult result =
+            await _profileStore.applyRewardEvent(
+          eventId: id,
+          xp: reward.xp,
+          coins: reward.coins,
+        );
 
-    // Важный нюанс из патча: Hive не делает транзакцию сразу между
-    // отметкой события, опытом и монетами. При сбое между записями
-    // награда может быть выдана частично, а повторное начисление
-    // заблокируется. Для MVP это лучше, чем риск двойной выдачи, но
-    // при дальнейшем расширении нужно хранить баланс и журнал наград
-    // в одной атомарно сохраняемой структуре.
-    final int totalXp = await _profileStore.addXp(reward.xp);
-    final int totalCoins = await _profileStore.addCoins(reward.coins);
-
-    return RewardResult(
-      reward: reward,
-      wasApplied: true,
-      totalXp: totalXp,
-      totalCoins: totalCoins,
-    );
+        return RewardResult(
+          reward: reward,
+          status: result.applied
+              ? RewardGrantStatus.applied
+              : RewardGrantStatus.alreadyProcessed,
+          totalXp: result.totalXp,
+          totalCoins: result.totalCoins,
+        );
+      } on RewardRegistryCorruptedException catch (error, stackTrace) {
+        throw GameFailure(
+          type: GameFailureType.corruptedProgress,
+          message: 'Не удалось прочитать реестр событий наград.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      } on RewardBalanceCorruptedException catch (error, stackTrace) {
+        // Повреждённый сохранённый баланс — контролируемая ошибка без
+        // сброса профиля и без записей (INC-043).
+        throw GameFailure(
+          type: GameFailureType.corruptedProgress,
+          message: 'Не удалось прочитать игровой баланс. Прогресс не удалён.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      } on Exception catch (error, stackTrace) {
+        // Сбой записи: успех не возвращается (R42-09). Исходная причина
+        // и стек сохранены. Повтор безопасен: событие либо не записано,
+        // либо уже учтено.
+        throw GameFailure(
+          type: GameFailureType.storageWrite,
+          message: 'Не удалось завершить начисление награды. Повтор безопасен.',
+          cause: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
   }
 
-  Set<String> _readProcessedEvents() {
-    final Object? raw =
-        _profileStore.rawValue(ProfileKeys.processedRewardEvents);
-    if (raw is! Iterable) return <String>{};
-    return raw
-        .whereType<String>()
-        .where((String id) => id.isNotEmpty)
-        .toSet();
+  Future<T> _serialize<T>(Future<T> Function() operation) {
+    final Completer<T> completer = Completer<T>();
+
+    _queue = _queue.then((_) async {
+      try {
+        completer.complete(await operation());
+      } catch (error, stackTrace) {
+        // Ошибка не поглощается: уходит в результат операции, а очередь
+        // продолжает работу (M42-17, R42-09).
+        completer.completeError(error, stackTrace);
+      }
+    });
+
+    return completer.future;
   }
 }

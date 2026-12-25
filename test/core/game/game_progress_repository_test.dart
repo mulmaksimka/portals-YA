@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:portals/core/game/game_failure.dart';
 import 'package:portals/core/game/game_progress_repository.dart';
+import 'package:portals/core/game/reward_service.dart';
 import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/calendar_policy.dart';
@@ -489,6 +490,57 @@ void main() {
 
       expect(raw, isA<Map>());
       expect((raw as Map)['schemaVersion'], 1);
+    });
+  });
+
+  group('INC-042: снимок и легаси-реестр наград (M42-27/M42-30)', () {
+    test('выдача через RewardService не трогает снимок; реестры не '
+        'объединяются автоматически', () async {
+      // Событие A живёт в реестре снимка (ядро), событие B — в легаси-
+      // реестре (авторитетный, R42-05). Объединение запрещено: снимок
+      // не читается выдачей наград и не заменяет легаси-реестр.
+      await repository.grantReward(
+        eventId: 'snapshot:A',
+        xp: 5,
+        coins: 0,
+      );
+      await profileStore.setRawValue(
+        ProfileKeys.processedRewardEvents,
+        <String>['legacy:B'],
+      );
+
+      final Object? rawBefore = profileStore.rawValue(
+        GameProgressRepository.storageKey,
+      );
+
+      final RewardService service = RewardService(profileStore);
+
+      // Событие из снимка, но не из легаси-реестра, применяется заново —
+      // это документированная политика текущей архитектуры (R42-06):
+      // легаси-реестр единственный источник для выдачи. Предотвращение
+      // повторной выдачи при будущей миграции на снимок — явное
+      // объединение реестров в самой миграции (INC-045).
+      final RewardResult resultA = await service.grant(
+        eventId: 'snapshot:A',
+        reward: const Reward(xp: 5, coins: 0),
+      );
+      expect(resultA.status, RewardGrantStatus.applied);
+
+      final RewardResult resultB = await service.grant(
+        eventId: 'legacy:B',
+        reward: const Reward(xp: 3, coins: 0),
+      );
+      expect(resultB.status, RewardGrantStatus.alreadyProcessed);
+
+      // Легаси-реестр вырос ровно на один ID, снимок не изменён.
+      expect(
+        profileStore.rawValue(ProfileKeys.processedRewardEvents),
+        containsAll(<String>['legacy:B', 'snapshot:A']),
+      );
+      expect(
+        profileStore.rawValue(GameProgressRepository.storageKey),
+        rawBefore,
+      );
     });
   });
 }

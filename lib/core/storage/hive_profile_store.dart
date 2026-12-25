@@ -16,6 +16,9 @@ class HiveKeyValueStorage implements ProfileKeyValueStore {
   Future<void> put(String key, dynamic value) => _box.put(key, value);
 
   @override
+  bool containsKey(String key) => _box.containsKey(key);
+
+  @override
   Future<void> putAll(Map<String, dynamic> entries) => _box.putAll(entries);
 }
 
@@ -23,5 +26,9 @@ class HiveKeyValueStorage implements ProfileKeyValueStore {
 /// на устройстве. Единственная реализация, которую использует
 /// само приложение.
 class HiveProfileStore extends ProfileLogic {
-  HiveProfileStore(Box box) : super(HiveKeyValueStorage(box));
+  // Идентификатор общей очереди операций (INC-044) — сам Box: два
+  // экземпляра HiveProfileStore над одним Box сериализуются между
+  // собой (RISK-008).
+  HiveProfileStore(Box box)
+    : super(HiveKeyValueStorage(box), storageIdentity: box);
 }

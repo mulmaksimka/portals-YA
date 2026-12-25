@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -5,6 +6,9 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'app.dart';
 import 'core/theme/app_theme.dart';
 import 'core/notifications/reminder_service.dart';
+import 'core/storage/profile_integrity_keys.dart';
+import 'core/storage/profile_integrity_report.dart';
+import 'core/storage/profile_integrity_service.dart';
 import 'core/storage/profile_keys.dart';
 import 'core/storage/profile_migrations.dart';
 import 'core/storage/profile_migration_failure.dart';
@@ -38,6 +42,15 @@ Future<void> _startWithMigrationChecks() async {
     return;
   }
 
+  // Диагностика целостности профиля (INC-047, файл №20): только в
+  // отладочных сборках, после успешной миграции и до начала
+  // пользовательских операций; не при каждом кадре UI, не при
+  // начислении награды и не при открытии экрана. Сервис read-only
+  // (DEC-016 PROPOSED): ничего не изменяет и ничего не удаляет.
+  if (kDebugMode) {
+    _logProfileIntegrity(box);
+  }
+
   // Восстанавливаем ежедневное напоминание: планировщик выключается
   // при перезапуске устройства — перепланируем при каждом старте игры.
   final ProfileStore store = HiveProfileStore(box);
@@ -47,6 +60,40 @@ Future<void> _startWithMigrationChecks() async {
   }
 
   runApp(const ProviderScope(child: PortalsApp()));
+}
+
+/// Диагностика профиля в отладочных сборках (INC-047, файл №20).
+///
+/// Read-only: содержимое профиля не изменяется. В лог печатается
+/// сводка и перечень проблем; сами значения ключей не выводятся
+/// (DEC-016 PROPOSED). Константа версии берётся из существующего
+/// механизма миграций (kProfileSchemaVersion), число 3 не дублируется.
+/// Имена ключей — фактические ProfileKeys (streakCurrent, а не streak).
+void _logProfileIntegrity(Box box) {
+  final ProfileIntegrityReport report = ProfileIntegrityService.inspect(
+    keys: const ProfileIntegrityKeys(
+      schemaVersion: ProfileKeys.schemaVersion,
+      xp: ProfileKeys.xp,
+      coins: ProfileKeys.coins,
+      streak: ProfileKeys.streakCurrent,
+      streakLastDay: ProfileKeys.streakLastDay,
+      processedRewardEvents: ProfileKeys.processedRewardEvents,
+    ),
+    containsKey: box.containsKey,
+    readValue: box.get,
+    currentSchemaVersion: kProfileSchemaVersion,
+  );
+
+  debugPrint(
+    '[PROFILE_INTEGRITY] fields=${report.checkedFields} '
+    'events=${report.rewardEventCount} '
+    'warnings=${report.warningCount} errors=${report.errorCount} '
+    'critical=${report.hasCriticalIssues}',
+  );
+
+  for (final ProfileIntegrityIssue issue in report.issues) {
+    debugPrint('[PROFILE_INTEGRITY] $issue');
+  }
 }
 
 /// Минимальный безопасный экран ошибки миграции (INC-041, раздел 10).

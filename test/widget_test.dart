@@ -12,6 +12,7 @@ import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
 import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/time/calendar_policy.dart';
+import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/game_days.dart';
 import 'package:portals/core/time/streaks.dart';
@@ -424,6 +425,43 @@ class FakeProfileStore implements ProfileStore {
     xp += amount;
     return xp;
   }
+
+  final int _maxRewardTotal = 0x7FFFFFFF;
+
+  @override
+  Future<RewardApplicationResult> applyRewardEvent({
+    required String eventId,
+    required int xp,
+    required int coins,
+  }) async {
+    if (xp < 0) {
+      throw ArgumentError.value(xp, 'xp', 'Не может быть отрицательным');
+    }
+    if (coins < 0) {
+      throw ArgumentError.value(coins, 'coins', 'Не может быть отрицательным');
+    }
+    final Set<String> processed =
+        decodeRewardRegistry(_raw[ProfileKeys.processedRewardEvents]);
+    if (processed.contains(eventId)) {
+      return RewardApplicationResult(
+        applied: false,
+        totalXp: this.xp,
+        totalCoins: this.coins,
+      );
+    }
+    if (this.xp + xp > _maxRewardTotal || this.coins + coins > _maxRewardTotal) {
+      throw ArgumentError.value(xp, 'xp', 'Баланс превысил допустимый максимум');
+    }
+    this.xp += xp;
+    this.coins += coins;
+    _raw[ProfileKeys.processedRewardEvents] =
+        <String>[...processed, eventId];
+    return RewardApplicationResult(
+      applied: true,
+      totalXp: this.xp,
+      totalCoins: this.coins,
+    );
+  }
 }
 
 void main() {
@@ -524,7 +562,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.32'), findsOneWidget);
+      expect(find.text('v0.19.47'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
