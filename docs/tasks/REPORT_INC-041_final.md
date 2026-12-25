@@ -1,14 +1,19 @@
 # REPORT INC-041 final
 
-Статус: **IMPLEMENTED_PENDING_VERIFICATION** (PASS запрещён до зелёного
-CI-прогона: часть обязательных runtime-gate недоступна локально).
+Статус: **PASS** — верифицировано CI 25.12.2026: run #54 SUCCESS
+(коммит 850e714, v0.19.32+59): flutter analyze — 0 замечаний,
+flutter test — 234 passed / 0 failed, APK собран и опубликован в
+релизе GitHub. Базовая часть INC-040 верифицирована run #50
+SUCCESS (c58c61b, v0.19.28+55).
 
 ## 1. Фактический HEAD
 
-UNKNOWN: сборка v0.19.29+56 подготовлена по архиву v0.19.28+55
-(md5 e49d5238dc850319f8dbd87b58147769) поверх запушенного владельцем
-коммита v0.19.27 (run #49). Коммит INC-041 выполняет владелец (GitKraken).
-git rev-parse HEAD — NOT_RUN (нет git в среде сборки).
+Верифицированный коммит INC-041: 850e714 «v0.19.32» — run #54
+SUCCESS (25.12.2026, 00:31 UTC). Итоговый состав INC-041 включает
+анализаторные фиксы v0.19.30 (раздел 11a), фикс стаба M41-27 (11b)
+и пин таймзоны (11c) — все вошли в run #54. Настоящий файл входит
+в docs-коммит закрытия поверх 850e714; git rev-parse — NOT_RUN
+(нет git в среде сборки).
 
 ## 2. Базовая версия
 
@@ -54,28 +59,30 @@ widget_test v0.19.29 — бамп синхронный).
 
 | Команда | Статус | Примечание |
 |---|---|---|
-| git status --short / git rev-parse HEAD | NOT_RUN | нет git в среде сборки |
+| git status --short / git rev-parse HEAD | NOT_RUN | нет git в среде сборки; HEAD по run #54 = 850e714 |
 | dart format --output=none --set-exit-if-changed | NOT_RUN | нет Dart SDK |
-| flutter analyze | NOT_RUN | CI («Проверка кода») |
-| flutter test (полный) | NOT_RUN | CI («Автотесты») |
-| flutter build apk --debug | NOT_RUN | CI (сборка APK) |
+| flutter analyze | PASS | run #54 (850e714, v0.19.32): 0 замечаний, 0 предупреждений |
+| flutter test (полный) | PASS | run #54: 234 passed / 0 failed (включая M41-01..38 и M41-H-01..05) |
+| flutter build apk --debug | PASS | run #54: APK собран и опубликован в релизе GitHub |
 | git diff --check | NOT_RUN | нет git в среде сборки |
 
 ## 8. Статус INC-040
 
-v0.19.28+55: фикс M40-16 внедрён (типосохраняющая копия List<String>),
-ждёт зелёного CI-прогона (run #50+). BLOCKER-1 не закрывался до прогона.
+ЗАВЕРШЁН И ВЕРИФИЦИРОВАН: run #50 SUCCESS (c58c61b, v0.19.28+55) —
+фикс M40-16 (типосохраняющая копия List<String>) прошёл 233/233 без
+M40-16; итоговая верификация — run #54 (850e714, v0.19.32+59).
+BLOCKER-1 закрыт 25.12.2026 со ссылкой на run #50 и run #54.
 
 ## 9. Состояние MIG-006, MIG-008, BLOCKER-4, BLOCKER-7
 
-- MIG-006: FAIL → IMPLEMENTED_PENDING_VERIFICATION (INC-041).
-- MIG-008: RISK → IMPLEMENTED_PENDING_VERIFICATION (INC-041).
-- BLOCKER-4 (AUD-039-008): фикс внедрён; закрытие после зелёного CI.
-- BLOCKER-7 (AUD-039-009): фикс внедрён; закрытие после зелёного CI.
+- MIG-006: PASS (подтверждено run #54, 850e714, v0.19.32+59 — 234/234).
+- MIG-008: PASS (подтверждено run #54; возобновление по backup и идемпотентный повтор — M41-25..28, M41-H).
+- BLOCKER-4 (AUD-039-008): ЗАКРЫТ 25.12.2026 (run #54).
+- BLOCKER-7 (AUD-039-009): ЗАКРЫТ 25.12.2026 (run #54).
 
 ## 10. Неподтверждённые пункты
 
-- flutter analyze / flutter test / сборка APK — только в CI.
+- flutter analyze / flutter test / сборка APK — ВЫПОЛНЕНЫ в CI: run #54 SUCCESS (0 замечаний, 234/234, APK опубликован).
 - Поведение экрана ошибки на реальном устройстве (визуальная приёмка
   владельца).
 - M41-38 «сервисы не запускаются» подтверждено структурой main.dart
@@ -145,3 +152,14 @@ test (INC-041)».
 INC-042 (защита от повторных наград и консолидация реестра reward events)
 может готовиться параллельно; включение в сборку — только после PASS
 INC-041 в CI. Файлы INC-041 не пересекаются с зоной RewardService.
+
+## 13. Финальная верификация (25.12.2026)
+
+- CI run #54 SUCCESS: коммит 850e714 «v0.19.32», ветка main, GitHub Actions
+  «build» — «Проверка кода» PASS, «Автотесты» PASS (234 passed / 0 failed,
+  ~21 с), APK собран и опубликован в релизе GitHub.
+- INC-040 (run #50, c58c61b, v0.19.28+55) и INC-041 (run #54) закрыты:
+  BLOCKER-1, BLOCKER-4, BLOCKER-7 — CLOSED; MIG-006, MIG-008 — PASS.
+- Остаются для владельца: визуальная приёмка экрана ошибки на телефоне
+  (раздел 10), BLOCKER-2/3/5 → INC-042, BLOCKER-6 → решение владельца,
+  потерянный фрагмент ТЗ INC-040 (R40-05+).
