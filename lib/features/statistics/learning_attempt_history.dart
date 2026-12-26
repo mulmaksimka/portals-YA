@@ -108,7 +108,10 @@ class HiveLearningAttemptHistory implements LearningAttemptHistory {
 
   @override
   Future<void> append(LearningExerciseRecord record) async {
-    final List<LearningExerciseRecord> existing = await getAll();
+    // Копия обязательна: getAll может вернуть const/неизменяемый список
+    // (пустой ключ — const []), а append обязан быть мутацией.
+    final List<LearningExerciseRecord> existing =
+        List<LearningExerciseRecord>.from(await getAll());
     existing.add(record);
     existing.sort((LearningExerciseRecord a, LearningExerciseRecord b) =>
         a.attemptedAt.compareTo(b.attemptedAt));
