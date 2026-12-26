@@ -46,16 +46,15 @@ void main() {
     // Кнопка копирования — последний GestureDetector (после блока отчёта).
     await tester.tap(find.byType(GestureDetector).last);
     await tester.pump();
-    expect(tester.anyOf(
-      find.byType(GestureDetector),
-      findsWidgets,
-    ), isTrue);
+    expect(find.byType(GestureDetector), findsWidgets);
   });
 
   test('installErrorHandlers: FlutterError.reportError пишет в журнал', () {
     final InMemoryDiagnosticLog log = InMemoryDiagnosticLog();
-    final FlutterErrorHandler? original = FlutterError.onError;
-    final ErrorCallback? originalPlatform = PlatformDispatcher.instance.onError;
+    final void Function(FlutterErrorDetails)? original =
+        FlutterError.onError;
+    final bool Function(Object, StackTrace)? originalPlatform =
+        PlatformDispatcher.instance.onError;
     addTearDown(() => FlutterError.onError = original);
     addTearDown(() => PlatformDispatcher.instance.onError = originalPlatform);
 
