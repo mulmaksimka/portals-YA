@@ -5,6 +5,7 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/loot_items.dart';
 import '../hero/hero_progress.dart';
+import '../statistics/statistics_section.dart';
 
 /// Профиль игрока: карточка героя, статистика, ачивки и инвентарь.
 class ProfileScreen extends ConsumerWidget {
@@ -195,11 +196,11 @@ class ProfileScreen extends ConsumerWidget {
                   ),
               ],
             ),
-            Text(
-              'Ачивки пока все заблокированы — откроются по мере игры '
-              'в следующем обновлении.',
-              style: textTheme.bodySmall?.copyWith(color: Colors.white54),
-            ),
+            // Учебная статистика и каталог достижений INC-054/056
+            // (AUD-INTG-002): данные идут только через провайдеры;
+            // ошибка потока деградирует в карточку, а не роняет экран.
+            const SizedBox(height: 16),
+            const StatisticsSection(),
             const SizedBox(height: 16),
             // Инвентарь.
             Text('Инвентарь',

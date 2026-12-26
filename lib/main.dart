@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app.dart';
+import 'core/statistics/statistics_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/notifications/reminder_service.dart';
 import 'core/storage/profile_integrity_keys.dart';
@@ -13,6 +14,7 @@ import 'core/storage/profile_keys.dart';
 import 'core/storage/profile_migrations.dart';
 import 'core/storage/profile_migration_failure.dart';
 import 'core/storage/profile_store.dart';
+import 'features/statistics/learning_activity_history.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,7 +61,33 @@ Future<void> _startWithMigrationChecks() async {
         .scheduleDaily(hour: store.reminderHour, minute: store.reminderMinute);
   }
 
-  runApp(const ProviderScope(child: PortalsApp()));
+  // Подмена статистических провайдеров (AUD-INTG-002): реализация
+  // истории учебных сессий живёт в существующем профильном боксе
+  // (ключ learningActivityHistory, контракт в STORAGE_SCHEMA).
+  // learningActivityRepositoryProvider пакета INC-054 без подмены
+  // бросает StateError — поэтому composition root обязан дать значение.
+  final ProviderScope app = ProviderScope(
+    overrides: <Override>[
+      activityHistoryProvider.overrideWithValue(
+        HiveLearningActivityHistory(Hive.box(ProfileKeys.profileBoxName)),
+      ),
+      learningActivityRepositoryProvider.overrideWith(
+        (ref) {
+          final LearningActivityHistory? history =
+              ref.watch(activityHistoryProvider);
+          if (history == null) {
+            throw StateError(
+              'activityHistoryProvider не настроен в composition root: '
+              'экраны статистики не смогут читать историю сессий.',
+            );
+          }
+          return history;
+        },
+      ),
+    ],
+    child: const PortalsApp(),
+  );
+  runApp(app);
 }
 
 /// Диагностика профиля в отладочных сборках (INC-047, файл №20).

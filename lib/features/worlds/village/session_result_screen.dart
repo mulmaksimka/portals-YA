@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dictionary/dictionary_service.dart';
+import '../../../core/statistics/learning_activity_record.dart';
+import '../../statistics/learning_activity_history.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/speech/speech_service.dart';
@@ -57,6 +61,43 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
         log.en.toLowerCase():
             ref.read(dictionaryServiceProvider).lookup(log.en),
     };
+    _recordLearningActivity();
+  }
+
+  /// Побочный эффект статистики (AUD-INTG-002): на каждое открытие
+  /// экрана результата записывается одна завершённая сессия. Запись
+  /// опциональна — без подмены в composition root это no-op, поэтому
+  /// поток награды и виджет-тесты не зависят от статистики. Ошибки
+  /// записи логируются, а не показываются пользователю: статистика
+  /// не должна блокировать экран результата.
+  void _recordLearningActivity() {
+    final LearningActivityHistory? history =
+        ref.read(activityHistoryProvider);
+    if (history == null) {
+      return;
+    }
+
+    final DateTime completedAt = DateTime.now();
+    final String id =
+        '${widget.outcome.isCheck ? 'check' : 'session'}:'
+        '${widget.outcome.level}:${widget.outcome.session}:'
+        '${completedAt.millisecondsSinceEpoch}';
+    final LearningActivityRecord record = LearningActivityRecord(
+      id: id,
+      startedAt: completedAt,
+      completedAt: completedAt,
+      totalExercises: widget.outcome.totalCount,
+      correctAnswers: widget.outcome.correctCount,
+    );
+
+    unawaited(
+      history.append(record).then<void>(
+        (void _) {},
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('[LEARNING_HISTORY] запись активности не удалась: $error');
+        },
+      ),
+    );
   }
 
   List<RoundLog> _uniqueWords() {
