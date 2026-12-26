@@ -113,6 +113,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       isNew: false,
       correct: isCorrect,
     ));
@@ -141,6 +142,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       isNew: false,
       correct: false,
     ));

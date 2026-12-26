@@ -13,11 +13,18 @@ class RoundLog {
 
   final bool correct;
 
+  /// Идентификатор слова (A3-06 этап 3): wordId уровня из контента.
+  /// Может отсутствовать у раундов без уровня из контента — тогда
+  /// экран результата выводит слово в повторение по формуле от
+  /// уровня сессии (wordIdFor(outcome.level, en)).
+  final String? wordId;
+
   const RoundLog({
     required this.en,
     required this.ru,
     required this.isNew,
     required this.correct,
+    this.wordId,
   });
 }
 

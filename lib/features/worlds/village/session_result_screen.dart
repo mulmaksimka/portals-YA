@@ -10,6 +10,7 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../../data/content/word_id.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'session_outcome.dart';
@@ -126,7 +127,15 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
   Future<void> _addWordsToRepeats() async {
     final ProfileStore store = ref.read(profileStoreProvider);
     for (final RoundLog log in _uniqueWords()) {
-      await store.addRepeatWord(log.en);
+      // A3-06 этап 3: в повторение — wordId из раунда; если его нет,
+      // восстанавливаем по уровню сессии. У тренировок без уровня
+      // (0) слово в повторение не добавляем — они уже в контуре SM-2.
+      final String? wordId = log.wordId ??
+          (widget.outcome.level > 0
+              ? wordIdFor(widget.outcome.level, log.en)
+              : null);
+      if (wordId == null) continue;
+      await store.addRepeatWord(wordId);
     }
     if (!mounted) return;
     setState(() => _addedToRepeats = true);

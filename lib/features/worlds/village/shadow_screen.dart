@@ -134,6 +134,7 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(widget.level),
       isNew: false,
       correct: isCorrect,
     ));

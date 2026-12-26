@@ -11,6 +11,7 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../../data/content/village_content_provider.dart';
+import '../../data/content/word_id.dart';
 import '../statistics/learning_attempt_history.dart';
 import '../worlds/village/session_outcome.dart';
 import '../worlds/village/session_result_screen.dart';
@@ -58,7 +59,7 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
 
   void _initRounds(VillageContent content) {
     final ProfileStore store = ref.read(profileStoreProvider);
-    final Set<String> poolEn = <String>{...store.repeats, ...store.favorites};
+    final Set<String> poolIds = <String>{...store.repeats, ...store.favorites};
     _levelByEn
       ..clear()
       ..addEntries(<MapEntry<String, int>>[
@@ -66,12 +67,18 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
           for (final SprintWord w in content.levels[i].allWords)
             MapEntry<String, int>(w.en, i + 1),
       ]);
+    // A3-06 этап 3: repeats/favorites хранят wordId. Совпадение — по
+    // wordId, а для legacy-написаний — умным разбором (enFromWordId).
+    final Set<String> poolEn = <String>{
+      for (final String id in poolIds) enFromWordId(id) ?? id,
+    };
     final List<SprintWord> dict = <SprintWord>[
       for (final VillageLevelWords level in content.levels) ...level.allWords,
     ];
     final List<String> chosen = <String>[
       for (final SprintWord w in dict)
-        if (poolEn.contains(w.en)) w.en,
+        if (poolIds.contains(w.id) || poolEn.contains(w.en))
+          w.id ?? wordIdFor(_levelByEn[w.en] ?? 1, w.en),
     ];
     if (chosen.length > _maxRounds) {
       chosen.removeRange(_maxRounds, chosen.length);
@@ -111,6 +118,7 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(_levelByEn[round.word.en] ?? 1),
       isNew: false,
       correct: isCorrect,
     ));
@@ -125,7 +133,8 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
 
     await ref
         .read(profileStoreProvider)
-        .scoutAnswer(round.word.en, correct: isCorrect);
+        .scoutAnswer(round.word.idFor(_levelByEn[round.word.en] ?? 1),
+            correct: isCorrect);
     if (isCorrect) {
       _correct += 1;
     }

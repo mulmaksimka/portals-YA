@@ -6,6 +6,7 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../../data/content/village_content_provider.dart';
+import '../../data/content/word_id.dart';
 import '../worlds/world_info.dart';
 import 'repeat_game_screen.dart';
 
@@ -22,6 +23,13 @@ class DictionaryScreen extends ConsumerStatefulWidget {
 class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
   int _section = 0;
 
+  /// Уровень каждого слова контента — для idFor(level).
+  Map<String, int> _levelByEn(VillageContent content) => <String, int>{
+        for (int i = 0; i < content.levels.length; i++)
+          for (final SprintWord w in content.levels[i].allWords)
+            w.en: i + 1,
+      };
+
   SprintWord? _byEn(List<SprintWord> words, String en) {
     for (final SprintWord w in words) {
       if (w.en == en) return w;
@@ -34,9 +42,10 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     setState(() {});
   }
 
-  Widget _wordRow(SprintWord w, ProfileStore store) {
-    final bool isFav = store.favorites.contains(w.en);
-    final bool inRepeats = store.repeats.contains(w.en);
+  Widget _wordRow(SprintWord w, int level, ProfileStore store) {
+    final String wordId = w.idFor(level);
+    final bool isFav = store.favorites.contains(wordId);
+    final bool inRepeats = store.repeats.contains(wordId);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
@@ -52,7 +61,7 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
                 ),
                 tooltip: 'Избранное',
                 onPressed: () async {
-                  await store.toggleFavorite(w.en);
+                  await store.toggleFavorite(wordId);
                   await _refresh();
                 },
               ),
@@ -78,9 +87,9 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
                 tooltip: 'В повторение',
                 onPressed: () async {
                   if (inRepeats) {
-                    await store.removeRepeatWord(w.en);
+                    await store.removeRepeatWord(wordId);
                   } else {
-                    await store.addRepeatWord(w.en);
+                    await store.addRepeatWord(wordId);
                   }
                   await _refresh();
                 },
@@ -139,14 +148,20 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     ];
     final Map<String, List<SprintWord>> groups =
         _byTopic(all, content.topics, content.topicsOrder);
+    final Map<String, int> levelByEn = _levelByEn(content);
 
+    // A3-06 этап 3: favorites/repeats хранят wordId; для карточек
+    // ищем написание умным разбором (enFromWordId), legacy-списки
+    // старых профилей тоже видны.
+    SprintWord? _byEnWordId(String wordId) =>
+        _byEn(all, enFromWordId(wordId) ?? wordId);
     final List<SprintWord> favorites = <SprintWord>[
-      for (final String en in store.favorites)
-        if (_byEn(all, en) != null) _byEn(all, en)!,
+      for (final String wordId in store.favorites)
+        if (_byEnWordId(wordId) != null) _byEnWordId(wordId)!,
     ];
     final List<SprintWord> repeats = <SprintWord>[
-      for (final String en in store.repeats)
-        if (_byEn(all, en) != null) _byEn(all, en)!,
+      for (final String wordId in store.repeats)
+        if (_byEnWordId(wordId) != null) _byEnWordId(wordId)!,
     ];
 
     return Scaffold(
@@ -209,7 +224,7 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
               ),
             ),
             for (final SprintWord w in groups[topic] ?? <SprintWord>[])
-              _wordRow(w, store),
+              _wordRow(w, levelByEn[w.en] ?? 1, store),
           ],
         ],
       );
@@ -219,7 +234,10 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
           ? _emptyHint('Пока пусто. Отмечай слова звёздочкой во вкладке «Темы» — они соберутся здесь.')
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [for (final SprintWord w in favorites) _wordRow(w, store)],
+              children: [
+              for (final SprintWord w in favorites)
+                _wordRow(w, levelByEn[w.en] ?? 1, store),
+            ],
             );
     }
     return repeats.isEmpty
@@ -252,7 +270,9 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
                             size: 20, color: Colors.white70),
                         tooltip: 'Убрать из повторения',
                         onPressed: () async {
-                          await store.removeRepeatWord(w.en);
+                          await store.removeRepeatWord(
+                            w.idFor(levelByEn[w.en] ?? 1),
+                          );
                           await _refresh();
                         },
                       ),

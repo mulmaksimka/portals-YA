@@ -99,6 +99,7 @@ class _RecallTrainingScreenState extends ConsumerState<RecallTrainingScreen> {
     _logs.add(RoundLog(
       en: word.en,
       ru: word.ru,
+      wordId: word.idFor(widget.level),
       isNew: false,
       correct: isCorrect,
     ));

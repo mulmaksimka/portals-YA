@@ -437,4 +437,45 @@ void main() {
       expect((registry as List).length, 10);
     });
   });
+
+  group('A3-06 этап 3: словарные сигнатуры на wordId', () {
+    test('запись и чтение работают с wordId как есть, без конвертации en', () async {
+      final DateTime day = DateTime.utc(2026, 12, 27);
+      await store.toggleFavorite('1:cat');
+      await store.addRepeatWord('2:dog');
+      await store.scoutAnswer('1:dog', correct: true, now: day);
+
+      expect(store.favorites, <String>['1:cat']);
+      expect(store.repeats, <String>['2:dog']);
+      expect(store.scoutStats.keys, <String>['1:dog']);
+
+      // Пул разведки и ответ — те же wordId; без статистики слово
+      // считается долгом и идёт в due.
+      expect(
+        store.scoutDueWords(
+          pool: const <String>['1:cat', '1:dog'],
+          now: day,
+        ),
+        <String>['1:cat', '1:dog'],
+      );
+
+      // Повторное добавление не дублирует запись.
+      await store.addRepeatWord('2:dog');
+      expect(store.repeats, <String>['2:dog']);
+
+      // Снятие пометки удаляет wordId точно.
+      await store.removeRepeatWord('2:dog');
+      expect(store.repeats, isEmpty);
+      await store.toggleFavorite('1:cat');
+      expect(store.favorites, isEmpty);
+    });
+
+    test('снятый мост: константа kLegacyWordLevel удалена, en не конвертируется',
+        () async {
+      // Записи принимаются как есть: en-написание остаётся en, это уже
+      // ответственность вызывающей стороны (экраны передают wordId).
+      await store.toggleFavorite('cat');
+      expect(store.favorites, <String>['cat']);
+    });
+  });
 }

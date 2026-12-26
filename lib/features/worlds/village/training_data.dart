@@ -121,9 +121,15 @@ List<TrainingRound> buildScoutRounds({
   final Map<String, SprintWord> byEn = <String, SprintWord>{
     for (final SprintWord w in optionPool) w.en: w,
   };
+  // A3-06 этап 3: dueWords — wordId. Совпадение ищем по явному id,
+  // а для legacy-написаний — умным разбором (enFromWordId).
+  final Map<String, SprintWord> byId = <String, SprintWord>{
+    for (final SprintWord w in optionPool)
+      if (w.id != null) w.id!: w,
+  };
   final List<TrainingRound> rounds = <TrainingRound>[];
-  for (final String en in dueWords) {
-    final SprintWord? word = byEn[en];
+  for (final String key in dueWords) {
+    final SprintWord? word = byId[key] ?? byEn[enFromWordId(key) ?? key];
     if (word == null) continue;
     final List<String> options = _buildOptions(
       correct: word.ru,

@@ -63,6 +63,11 @@ class _ErrorReviewTrainingScreenState
   final Map<String, String> _originalIdByEn = <String, String>{};
   final Map<String, int> _levelByEn = <String, int>{};
 
+  /// A3-06 этап 3: единый wordId тренировки — тот же, по которому
+  /// записывается попытка (exerciseId) и статистика SM-2 (scoutAnswer).
+  String _resolveWordId(String en) =>
+      _originalIdByEn[en] ?? wordIdFor(_levelByEn[en] ?? 1, en);
+
   int _roundIndex = 0;
   int _correct = 0;
   bool _answered = false;
@@ -123,9 +128,7 @@ class _ErrorReviewTrainingScreenState
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId:
-          _originalIdByEn[round.word.en] ??
-          wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
+      exerciseId: _resolveWordId(round.word.en),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],
@@ -135,6 +138,7 @@ class _ErrorReviewTrainingScreenState
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: _resolveWordId(round.word.en),
       isNew: false,
       correct: isCorrect,
     ));
@@ -149,7 +153,7 @@ class _ErrorReviewTrainingScreenState
 
     await ref
         .read(profileStoreProvider)
-        .scoutAnswer(round.word.en, correct: isCorrect);
+        .scoutAnswer(_resolveWordId(round.word.en), correct: isCorrect);
     if (isCorrect) {
       _correct += 1;
     }

@@ -125,7 +125,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: round.word.idFor(widget.level),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],
@@ -135,6 +135,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(widget.level),
       isNew: false,
       correct: isCorrect,
     ));
@@ -172,6 +173,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(widget.level),
       isNew: false,
       correct: false,
     ));

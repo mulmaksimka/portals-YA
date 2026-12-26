@@ -216,6 +216,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       _logs.add(RoundLog(
         en: round.word.en,
         ru: round.word.ru,
+        wordId: round.word.idFor(widget.level),
         isNew: round.isNew,
         correct: true,
       ));
@@ -241,6 +242,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       _logs.add(RoundLog(
         en: round.word.en,
         ru: round.word.ru,
+        wordId: round.word.idFor(widget.level),
         isNew: round.isNew,
         correct: false,
       ));
@@ -262,6 +264,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(widget.level),
       isNew: round.isNew,
       correct: false,
     ));

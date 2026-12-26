@@ -65,7 +65,9 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
     final ProfileStore store = ref.read(profileStoreProvider);
     final List<SprintWord> pool = _scoutPool(store, content);
     final List<String> due = store.scoutDueWords(
-      pool: <String>[for (final SprintWord w in pool) w.en],
+      pool: <String>[
+        for (final SprintWord w in pool) w.idFor(_levelByEn[w.en] ?? 1),
+      ],
       limit: _maxRounds,
     );
     _rounds = buildScoutRounds(
@@ -126,6 +128,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
+      wordId: round.word.idFor(_levelByEn[round.word.en] ?? 1),
       isNew: false,
       correct: isCorrect,
     ));
@@ -141,7 +144,8 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
     // Слово сразу уходит в график повторения — до экрана результата.
     await ref
         .read(profileStoreProvider)
-        .scoutAnswer(round.word.en, correct: isCorrect);
+        .scoutAnswer(round.word.idFor(_levelByEn[round.word.en] ?? 1),
+            correct: isCorrect);
     if (isCorrect) {
       _correct += 1;
     }

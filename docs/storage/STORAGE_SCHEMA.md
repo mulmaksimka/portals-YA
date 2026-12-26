@@ -429,11 +429,13 @@ BKP-001. Экспорт допускает единственную запись
    (`learningActivityHistory`) и снимок прогресса НЕ мигрируются:
    их records остаются с en-`exerciseId`. Экраны ошибок (error_review)
    на этапе 3 продолжат читать и en, и wordId (проверка `isWordIdLike`).
-6. Мост этапа 2 (profile_logic.dart, константа `kLegacyWordLevel = 1`):
-   методы записи `toggleFavorite`, `addRepeatWord`, `removeRepeatWord`,
-   `scoutAnswer` конвертируют en в wordId уровня 1; методы чтения
-   `favorites`, `repeats`, `scoutStats` возвращают написания en
-   (`enFromWordId`); `scoutDueWords` ищет по wordId, возвращает en.
+6. Мост этапа 2 (profile_logic.dart) СНЯТ в этапе 3 (27.12, v0.19.76):
+   сигнатуры `toggleFavorite`, `addRepeatWord`, `removeRepeatWord`,
+   `scoutAnswer`, `favorites`, `repeats`, `scoutStats`, `scoutDueWords`
+   работают с wordId как есть; константа `kLegacyWordLevel` удалена.
+   Экраны передают wordId из контента (`SprintWord.idFor(level)`),
+   а для отображения и legacy-данных используют умный разбор
+   (`enFromWordId`).
    Сигнатуры (и экраны) не меняются до этапа 3.
 7. `ReviewScheduler` (review_scheduler.dart) правок не требует: ключи
    карты `reviewCards` и поле `wordId` карточек после миграции

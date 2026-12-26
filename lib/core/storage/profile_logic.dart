@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import '../../data/content/word_id.dart';
 import '../game/reward_balance_policy.dart';
 import '../game/reward_calculation.dart';
 import '../game/reward_event_id.dart';
@@ -24,14 +23,6 @@ abstract class ProfileKeyValueStore {
   Future<void> put(String key, dynamic value);
   Future<void> putAll(Map<String, dynamic> entries);
 }
-
-/// Уровень, назначаемый словарным записям моста этапа 2 A3-06.
-///
-/// Методы записи и чтения пока принимают написания en (сигнатуры
-/// этапа 3 не менялись): внутри конвертируем en в wordId уровня 1 —
-/// всё текущее содержимое контента Деревни относится к уровню 1.
-/// На этапе 3 A3-06 сигнатуры перейдут на wordId и константа уйдёт.
-const int kLegacyWordLevel = 1;
 
 /// Общая реализация бизнес-правил профиля. Работает поверх любой
 /// пары «ключ–значение», поэтому правила наград, стриков и разведки
@@ -309,33 +300,28 @@ class ProfileLogic implements ProfileStore {
     return today - bossDoneDay >= 7;
   }
 
-  /// Мост A3-06 этап 2: хранилище уже хранит wordId, а сигнатуры
-  /// (и, значит, экраны) пока работают с написаниями en. Чтение
-  /// конвертирует wordId обратно в en через [enFromWordId]; записи,
-  /// не распознанные как wordId (legacy, не мигрированные), читаются
-  /// как есть — данные старых профилей не теряются.
-  static String _wordKey(String en) => wordIdFor(kLegacyWordLevel, en);
-
+  /// Словарные идентификаторы — wordId (A3-06 этап 3): и чтение, и
+  /// запись работают с идентификаторами как есть. Legacy-написания
+  /// в основных ключах после миграции v3 -> 4 не встречаются.
   @override
   List<String> get favorites => <String>[
         for (final String id
             in (_kv.get(ProfileKeys.favorites, defaultValue: <String>[])
                     as List)
                 .cast<String>())
-          enFromWordId(id) ?? id,
+          id,
       ];
 
   @override
-  Future<void> toggleFavorite(String en) async {
-    final String id = _wordKey(en);
+  Future<void> toggleFavorite(String wordId) async {
     final List<String> all = (_kv.get(
                 ProfileKeys.favorites, defaultValue: <String>[]) as List)
             .cast<String>()
         .toList();
-    final bool exists = all.any((String w) => enFromWordId(w) == en);
+    final bool exists = all.contains(wordId);
     final List<String> next = exists
-        ? all.where((String w) => enFromWordId(w) != en).toList()
-        : <String>[...all, id];
+        ? all.where((String w) => w != wordId).toList()
+        : <String>[...all, wordId];
     await _kv.put(ProfileKeys.favorites, next);
   }
 
@@ -344,56 +330,50 @@ class ProfileLogic implements ProfileStore {
         for (final String id
             in (_kv.get(ProfileKeys.repeats, defaultValue: <String>[]) as List)
                 .cast<String>())
-          enFromWordId(id) ?? id,
+          id,
       ];
 
   @override
-  Future<void> addRepeatWord(String en) async {
-    final String id = _wordKey(en);
+  Future<void> addRepeatWord(String wordId) async {
     final List<String> all = (_kv.get(
                 ProfileKeys.repeats, defaultValue: <String>[]) as List)
             .cast<String>()
         .toList();
-    if (all.any((String w) => enFromWordId(w) == en)) return;
-    await _kv.put(ProfileKeys.repeats, <String>[...all, id]);
+    if (all.contains(wordId)) return;
+    await _kv.put(ProfileKeys.repeats, <String>[...all, wordId]);
   }
 
   @override
-  Future<void> removeRepeatWord(String en) async {
+  Future<void> removeRepeatWord(String wordId) async {
     final List<String> all = (_kv.get(
                 ProfileKeys.repeats, defaultValue: <String>[]) as List)
             .cast<String>()
         .toList();
     final List<String> next =
-        all.where((String w) => enFromWordId(w) != en).toList();
+        all.where((String w) => w != wordId).toList();
     if (next.length == all.length) return;
     await _kv.put(ProfileKeys.repeats, next);
   }
 
-  /// Мост A3-06 этап 2: в хранилище ключи статистики — wordId,
-  /// наружу (сигнатура этапа 3 не менялась) отдаём написания en.
-  /// Записи с одинаковым en с разных уровней схлопнутся в одну —
-  /// на мосте это сознательное допущение, контент пока уровень 1.
+  /// Ключи статистики разведки — wordId (A3-06 этап 3).
   @override
   Map<String, Map<String, num>> get scoutStats {
     final Map<dynamic, dynamic> raw = _kv.get(
         ProfileKeys.scout, defaultValue: <String, Map<String, num>>{});
     final Map<String, Map<String, num>> result = <String, Map<String, num>>{};
     for (final MapEntry<dynamic, dynamic> e in raw.entries) {
-      final String en = enFromWordId(e.key as String) ?? e.key as String;
-      result[en] = (e.value as Map).cast<String, num>();
+      result[e.key as String] = (e.value as Map).cast<String, num>();
     }
     return result;
   }
 
   @override
   Future<int> scoutAnswer(
-    String en, {
+    String wordId, {
     required bool correct,
     DateTime? now,
   }) async {
     final int today = CalendarPolicy.reviewDay(now ?? DateTime.now());
-    final String wordId = _wordKey(en);
     final Map<dynamic, dynamic> raw = _kv.get(
         ProfileKeys.scout, defaultValue: <String, Map<String, num>>{});
     final Map<String, num> prev =
@@ -441,23 +421,20 @@ class ProfileLogic implements ProfileStore {
     final int today = CalendarPolicy.reviewDay(now ?? DateTime.now());
     final Map<dynamic, dynamic> raw = _kv.get(
         ProfileKeys.scout, defaultValue: <String, Map<String, num>>{});
-    // Мост A3-06 этап 2: pool — написания en (сигнатура этапа 3 не
-    // менялась), в хранилище ищем по wordId; наружу возвращаем en.
+    // Pool и возвращаемые значения — wordId (A3-06 этап 3).
     final Map<String, int?> dueById = <String, int?>{
-      for (final String en in pool)
-        _wordKey(en): (raw[_wordKey(en)] as Map?)?['due']?.toInt(),
+      for (final String wordId in pool)
+        wordId: (raw[wordId] as Map?)?['due']?.toInt(),
     };
     final List<String> due = <String>[
-      for (final String en in pool)
-        if (dueById[_wordKey(en)] == null ||
-            dueById[_wordKey(en)]! <= today)
-          en,
+      for (final String wordId in pool)
+        if (dueById[wordId] == null || dueById[wordId]! <= today) wordId,
     ];
     // Приоритет по ТЗ: сначала старые долги — чем давнее срок, тем
     // раньше повторяем; новые слова (без статистики) — после всех долгов.
     due.sort((String a, String b) {
-      final int? dueA = dueById[_wordKey(a)];
-      final int? dueB = dueById[_wordKey(b)];
+      final int? dueA = dueById[a];
+      final int? dueB = dueById[b];
       if (dueA == null && dueB == null) return 0;
       if (dueA == null) return 1;
       if (dueB == null) return -1;

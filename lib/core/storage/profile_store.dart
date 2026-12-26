@@ -104,15 +104,18 @@ abstract class ProfileStore {
   Future<bool> addLootItem(String id);
 
   // ---------- Словарные пометки ----------
+  // A3-06 этап 3: идентификаторы слов — wordId уровня из контента
+  // (lib/data/content/word_id.dart), а не написания en.
   List<String> get favorites;
-  Future<void> toggleFavorite(String en);
+  Future<void> toggleFavorite(String wordId);
   List<String> get repeats;
-  Future<void> addRepeatWord(String en);
-  Future<void> removeRepeatWord(String en);
+  Future<void> addRepeatWord(String wordId);
+  Future<void> removeRepeatWord(String wordId);
 
   // ---------- Разведка: интервальное повторение (SM-2) ----------
+  // Ключи статистики, аргументы и результаты scoutDueWords — wordId.
   Map<String, Map<String, num>> get scoutStats;
-  Future<int> scoutAnswer(String en, {required bool correct, DateTime? now});
+  Future<int> scoutAnswer(String wordId, {required bool correct, DateTime? now});
   List<String> scoutDueWords({
     required List<String> pool,
     DateTime? now,

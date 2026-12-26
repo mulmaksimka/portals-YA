@@ -662,7 +662,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.75'), findsOneWidget);
+      expect(find.text('v0.19.76'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -1860,13 +1860,14 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.tap(find.byIcon(Icons.star_border).first);
       await tester.pump();
       await tester.pump();
-      expect(fake.favorites, contains('cat'));
+      // A3-06 этап 3: пометки хранятся wordId ('1:cat' уровня 1).
+      expect(fake.favorites, contains(wordIdFor(1, 'cat')));
 
       // Закладка: то же слово уходит в повторение.
       await tester.tap(find.byIcon(Icons.bookmark_add).first);
       await tester.pump();
       await tester.pump();
-      expect(fake.repeats, contains('cat'));
+      expect(fake.repeats, contains(wordIdFor(1, 'cat')));
 
       // Вкладка «Повторение»: слово на месте, кнопка мини-игры видна.
       await tester.tap(find.text('Повторение'));
@@ -1920,8 +1921,8 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.tap(find.text('Добавить слова в повторение'));
       await tester.pump();
       await tester.pump();
-      expect(fake.repeats, contains('cat'));
-      expect(fake.repeats, contains('dog'));
+      expect(fake.repeats, contains(wordIdFor(1, 'cat')));
+      expect(fake.repeats, contains(wordIdFor(1, 'dog')));
       expect(find.text('Слова добавлены в повторение'), findsOneWidget);
     },
   );
@@ -1953,7 +1954,7 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
-      expect(fake.scoutStats[word.en]!['n'], 1);
+      expect(fake.scoutStats[wordIdFor(1, word.en)]!['n'], 1);
     },
   );
 
@@ -2117,7 +2118,7 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.tap(find.text(word!.ru));
       await tester.pump();
       await tester.pump();
-      expect(fake.scoutStats[word.en]!['n'], 1);
+      expect(fake.scoutStats[wordIdFor(1, word.en)]!['n'], 1);
 
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
@@ -2127,8 +2128,8 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.tap(find.text(wrongOption(tester, second!.ru)));
       await tester.pump();
       await tester.pump();
-      expect(fake.scoutStats[second.en]!['n'], 0);
-      expect(fake.scoutStats[second.en]!['iv'], 1);
+      expect(fake.scoutStats[wordIdFor(1, second.en)]!['n'], 0);
+      expect(fake.scoutStats[wordIdFor(1, second.en)]!['iv'], 1);
 
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();

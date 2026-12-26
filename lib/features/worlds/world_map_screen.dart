@@ -103,7 +103,7 @@ class _ScoutCardState extends ConsumerState<_ScoutCard> {
         ? const <String>[]
         : <String>[
             for (final data in content.levels)
-              ...data.allWords.map((w) => w.en),
+              ...data.allWords.map((w) => w.idFor(data.level)),
           ];
     // Карточка показывает общий счётчик: не ждёт ли что-то из пула.
     final int due = store.scoutDueWords(pool: pool).length;
