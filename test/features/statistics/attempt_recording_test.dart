@@ -104,7 +104,7 @@ void main() {
     final List<LearningExerciseRecord> records = await history.getAll();
     expect(records, hasLength(1));
     final LearningExerciseRecord record = records.single;
-    expect(record.exerciseId, round0().word.en);
+    expect(record.exerciseId, round0().word.idFor(1));
     expect(record.prompt, round0().word.en);
     expect(record.answer, round0().options[1]);
     expect(record.expectedAnswers, <String>[round0().options[round0().correctIndex]]);

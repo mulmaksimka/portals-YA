@@ -98,4 +98,66 @@ void main() {
     expect(items.first.exerciseId, 'ex-2');
     expect(items.first.lastAttemptAt, t3);
   });
+
+
+  test('микс legacy и wordId exerciseId попадает в одну группу (A3-06 2б)', () {
+    final DateTime t1 = DateTime(2026, 1, 1, 10);
+    final DateTime t2 = DateTime(2026, 1, 1, 11);
+    final List<ErrorReviewItem> items = const ErrorReviewBuilder().build(
+      records: <LearningExerciseRecord>[
+        LearningExerciseRecord(
+          exerciseId: 'cat',
+          prompt: 'Переводите «кот»',
+          answer: 'собака',
+          expectedAnswers: const <String>['кот'],
+          isCorrect: false,
+          attemptedAt: t1,
+        ),
+        LearningExerciseRecord(
+          exerciseId: '1:cat',
+          prompt: 'Переводите «кот»',
+          answer: 'пёс',
+          expectedAnswers: const <String>['кот'],
+          isCorrect: false,
+          attemptedAt: t2,
+        ),
+      ],
+    );
+
+    // Обе записи схлопываются в одну ошибку:exerciseId нормализуется
+    // к английскому написанию, физической миграции истории нет.
+    expect(items, hasLength(1));
+    expect(items.single.prompt, 'Переводите «кот»');
+    expect(items.single.exerciseId, '1:cat');
+    expect(items.single.wrongAttempts, 2);
+  });
+
+  test('записи с wordId разных уровней группируются по en (A3-06 2б)', () {
+    final DateTime t1 = DateTime(2026, 1, 1, 10);
+    final DateTime t2 = DateTime(2026, 1, 1, 11);
+    final List<ErrorReviewItem> items = const ErrorReviewBuilder().build(
+      records: <LearningExerciseRecord>[
+        LearningExerciseRecord(
+          exerciseId: '1:cat',
+          prompt: 'Переводите «кот»',
+          answer: 'собака',
+          expectedAnswers: const <String>['кот'],
+          isCorrect: false,
+          attemptedAt: t1,
+        ),
+        LearningExerciseRecord(
+          exerciseId: '2:cat',
+          prompt: 'Переводите «кот»',
+          answer: 'пёс',
+          expectedAnswers: const <String>['кот'],
+          isCorrect: false,
+          attemptedAt: t2,
+        ),
+      ],
+    );
+
+    // Нормализация ведёт к en-части: уровни не создают дублей ошибок.
+    expect(items, hasLength(1));
+    expect(items.single.wrongAttempts, 2);
+  });
 }

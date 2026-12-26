@@ -49,6 +49,9 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   late final Random _rnd;
   List<TrainingRound>? _rounds;
 
+  /// A3-06 этап 2б: уровень слова из контента — для exerciseId = wordId.
+  final Map<String, int> _levelByEn = <String, int>{};
+
   int _roundIndex = 0;
   bool _answered = false;
   int _chosenIndex = -1;
@@ -64,6 +67,13 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   }
 
   void _initRounds(VillageContent content) {
+    _levelByEn
+      ..clear()
+      ..addEntries(<MapEntry<String, int>>[
+        for (int i = 0; i < content.levels.length; i++)
+          for (final SprintWord w in content.levels[i].allWords)
+            MapEntry<String, int>(w.en, i + 1),
+      ]);
     _rounds = buildMixedRounds(
       pool: <SprintWord>[
         for (final VillageLevelWords data in content.levels) ...data.allWords,
@@ -93,7 +103,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],

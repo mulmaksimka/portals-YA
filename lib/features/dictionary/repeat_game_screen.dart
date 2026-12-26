@@ -38,6 +38,9 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
   static const int _maxRounds = 8;
 
   late final Random _rnd;
+
+  /// A3-06 этап 2б: уровень слова из контента — для exerciseId = wordId.
+  final Map<String, int> _levelByEn = <String, int>{};
   List<TrainingRound>? _rounds;
 
   int _roundIndex = 0;
@@ -56,6 +59,13 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
   void _initRounds(VillageContent content) {
     final ProfileStore store = ref.read(profileStoreProvider);
     final Set<String> poolEn = <String>{...store.repeats, ...store.favorites};
+    _levelByEn
+      ..clear()
+      ..addEntries(<MapEntry<String, int>>[
+        for (int i = 0; i < content.levels.length; i++)
+          for (final SprintWord w in content.levels[i].allWords)
+            MapEntry<String, int>(w.en, i + 1),
+      ]);
     final List<SprintWord> dict = <SprintWord>[
       for (final VillageLevelWords level in content.levels) ...level.allWords,
     ];
@@ -91,7 +101,7 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],

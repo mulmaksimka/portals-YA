@@ -42,6 +42,9 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
   late final Random _rnd;
   List<TrainingRound>? _rounds;
 
+  /// A3-06 этап 2б: уровень слова из контента — для exerciseId = wordId.
+  final Map<String, int> _levelByEn = <String, int>{};
+
   int _roundIndex = 0;
   int _correct = 0;
   bool _answered = false;
@@ -77,12 +80,19 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
   /// первый уровень всегда, дальше по мере пройденных сессий.
   List<SprintWord> _scoutPool(ProfileStore store, VillageContent content) {
     final List<SprintWord> pool = <SprintWord>[];
-    pool.addAll(content.levels[0].allWords);
+    void addLevel(int index) {
+      for (final SprintWord w in content.levels[index].allWords) {
+        _levelByEn[w.en] = index + 1;
+        pool.add(w);
+      }
+    }
+    _levelByEn.clear();
+    addLevel(0);
     if (content.levels.length > 1 && store.sessionsDoneFor(1) >= 1) {
-      pool.addAll(content.levels[1].allWords);
+      addLevel(1);
     }
     if (content.levels.length > 2 && store.sessionsDoneFor(2) >= 1) {
-      pool.addAll(content.levels[2].allWords);
+      addLevel(2);
     }
     return pool;
   }
@@ -106,7 +116,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],

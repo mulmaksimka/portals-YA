@@ -89,7 +89,7 @@ class _RecallTrainingScreenState extends ConsumerState<RecallTrainingScreen> {
         .check(answer: answer, acceptedAnswers: <String>[word.ru])
         .isCorrect;
     ref.recordAttempt(
-      exerciseId: word.en,
+      exerciseId: word.idFor(widget.level),
       prompt: word.en,
       answer: answer,
       expectedAnswers: <String>[word.ru],

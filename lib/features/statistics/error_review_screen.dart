@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/learning/error_review.dart';
+import '../../data/content/word_id.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../worlds/village/error_review_training_screen.dart';
@@ -51,7 +52,10 @@ class ErrorReviewScreen extends ConsumerWidget {
       SoftRoute<void>(
         builder: (BuildContext context) => ErrorReviewTrainingScreen(
           world: world,
-          words: <String>[for (final ErrorReviewItem item in items) item.exerciseId],
+          words: <String>[
+            for (final ErrorReviewItem item in items)
+              enFromWordId(item.exerciseId) ?? item.exerciseId,
+          ],
         ),
       ),
     );

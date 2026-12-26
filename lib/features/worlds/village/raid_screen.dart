@@ -184,7 +184,7 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: round.word.idFor(widget.level),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],

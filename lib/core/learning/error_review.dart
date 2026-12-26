@@ -3,6 +3,14 @@
 // Builder не хранит данные и не пишет в Hive. Записи передаются из
 // существующего источника истории попыток; если такого источника нет,
 // новый Hive-формат не вводится до согласования схемы.
+//
+// A3-06 этап 2б: exerciseId записей переезжает с англ. написания на
+// wordId («<level>:<en>»). Исторические записи с legacy exerciseId
+// физически не мигрируются: при группировке Builder нормализует
+// exerciseId к английскому написанию (enFromWordId), поэтому записи
+// «cat» и «1:cat» попадают в одну группу повторения ошибок.
+
+import '../../data/content/word_id.dart';
 
 class ErrorReviewItem {
   const ErrorReviewItem({
@@ -32,9 +40,13 @@ class ErrorReviewBuilder {
         <String, List<LearningExerciseRecord>>{};
 
     for (final LearningExerciseRecord record in records) {
+      // A3-06 этап 2б: упражнение группируется по английскому написанию.
+      // exerciseId может быть wordId («1:cat») или legacy en («cat») —
+      // обе формы нормализуются к одному ключу.
+      final String key = enFromWordId(record.exerciseId) ?? record.exerciseId;
       grouped
           .putIfAbsent(
-            record.exerciseId,
+            key,
             () => <LearningExerciseRecord>[],
           )
           .add(record);
@@ -84,7 +96,9 @@ class ErrorReviewBuilder {
         return byTime;
       }
 
-      return a.exerciseId.compareTo(b.exerciseId);
+      final String keyA = enFromWordId(a.exerciseId) ?? a.exerciseId;
+      final String keyB = enFromWordId(b.exerciseId) ?? b.exerciseId;
+      return keyA.compareTo(keyB);
     });
 
     return List<ErrorReviewItem>.unmodifiable(result);

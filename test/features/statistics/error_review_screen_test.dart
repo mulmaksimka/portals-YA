@@ -199,4 +199,41 @@ void main() {
       );
     },
   );
+
+
+  testWidgets(
+    'история с wordId и legacy exerciseId — одна группа, показ en',
+    (WidgetTester tester) async {
+      final InMemoryLearningAttemptHistory history =
+          InMemoryLearningAttemptHistory();
+      final DateTime now = DateTime(2026, 12, 26, 12);
+      await history.append(LearningExerciseRecord(
+        exerciseId: '1:cat',
+        prompt: 'cat',
+        answer: 'собака',
+        expectedAnswers: const <String>['кот'],
+        isCorrect: false,
+        attemptedAt: now.subtract(const Duration(hours: 1)),
+      ));
+      await history.append(LearningExerciseRecord(
+        exerciseId: 'cat',
+        prompt: 'cat',
+        answer: 'пёс',
+        expectedAnswers: const <String>['кот'],
+        isCorrect: false,
+        attemptedAt: now,
+      ));
+
+      await _pumpErrorReview(
+        tester,
+        overrides: <Override>[
+          learningAttemptHistoryProvider.overrideWithValue(history),
+        ],
+      );
+
+      expect(find.text('Ошибок: 1'), findsOneWidget);
+      expect(find.text('cat'), findsOneWidget);
+      expect(find.text('1:cat'), findsNothing);
+    },
+  );
 }

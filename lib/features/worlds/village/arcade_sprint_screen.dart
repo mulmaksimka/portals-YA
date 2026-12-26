@@ -203,7 +203,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId: round.word.idFor(widget.level),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],

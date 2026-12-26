@@ -11,6 +11,7 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/content/village_content_provider.dart';
+import '../../../data/content/word_id.dart';
 import '../../statistics/learning_attempt_history.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
@@ -55,6 +56,13 @@ class _ErrorReviewTrainingScreenState
   late final Random _rnd;
   List<TrainingRound>? _rounds;
 
+  /// A3-06 этап 2б: exerciseId попытки = wordId слова. Исторические
+  /// записи из widget.words могут быть wordId («1:cat») или legacy en —
+  /// нормализуем к en для поиска в контенте, а оригинальный exerciseId
+  /// сохраняем, чтобы попытка списалась с той же группой ошибок.
+  final Map<String, String> _originalIdByEn = <String, String>{};
+  final Map<String, int> _levelByEn = <String, int>{};
+
   int _roundIndex = 0;
   int _correct = 0;
   bool _answered = false;
@@ -69,7 +77,22 @@ class _ErrorReviewTrainingScreenState
   }
 
   void _initRounds(VillageContent content) {
-    final List<String> chosen = List<String>.of(widget.words);
+    _levelByEn
+      ..clear()
+      ..addEntries(<MapEntry<String, int>>[
+        for (int i = 0; i < content.levels.length; i++)
+          for (final SprintWord w in content.levels[i].allWords)
+            MapEntry<String, int>(w.en, i + 1),
+      ]);
+    final List<String> chosen = <String>[
+      for (final String raw in widget.words) enFromWordId(raw) ?? raw,
+    ];
+    _originalIdByEn
+      ..clear()
+      ..addEntries(<MapEntry<String, String>>[
+        for (final String raw in widget.words)
+          MapEntry<String, String>(enFromWordId(raw) ?? raw, raw),
+      ]);
     if (chosen.length > _maxRounds) {
       chosen.removeRange(_maxRounds, chosen.length);
     }
@@ -100,7 +123,9 @@ class _ErrorReviewTrainingScreenState
       selectedIndex: index,
     );
     ref.recordAttempt(
-      exerciseId: round.word.en,
+      exerciseId:
+          _originalIdByEn[round.word.en] ??
+          wordIdFor(_levelByEn[round.word.en] ?? 1, round.word.en),
       prompt: round.word.en,
       answer: round.options[index],
       expectedAnswers: <String>[round.options[round.correctIndex]],
