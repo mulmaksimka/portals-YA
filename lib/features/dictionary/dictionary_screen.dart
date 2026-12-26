@@ -153,15 +153,15 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     // A3-06 этап 3: favorites/repeats хранят wordId; для карточек
     // ищем написание умным разбором (enFromWordId), legacy-списки
     // старых профилей тоже видны.
-    SprintWord? _byEnWordId(String wordId) =>
+    SprintWord? byEnWordId(String wordId) =>
         _byEn(all, enFromWordId(wordId) ?? wordId);
     final List<SprintWord> favorites = <SprintWord>[
       for (final String wordId in store.favorites)
-        if (_byEnWordId(wordId) != null) _byEnWordId(wordId)!,
+        if (byEnWordId(wordId) != null) byEnWordId(wordId)!,
     ];
     final List<SprintWord> repeats = <SprintWord>[
       for (final String wordId in store.repeats)
-        if (_byEnWordId(wordId) != null) _byEnWordId(wordId)!,
+        if (byEnWordId(wordId) != null) byEnWordId(wordId)!,
     ];
 
     return Scaffold(
@@ -185,7 +185,7 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
             ),
             Expanded(child: _sectionContent(
                 store, textTheme, groups, favorites, repeats,
-                content.topicsOrder)),
+                content.topicsOrder, levelByEn)),
           ],
         ),
       ),
@@ -199,6 +199,7 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     List<SprintWord> favorites,
     List<SprintWord> repeats,
     List<String> topicsOrder,
+    Map<String, int> levelByEn,
   ) {
     if (_section == 0) {
       return ListView(
