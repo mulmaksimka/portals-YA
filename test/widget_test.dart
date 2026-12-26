@@ -1545,7 +1545,7 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
           child: MaterialApp(
             home: SessionResultScreen(
               world: worlds.first,
-              outcome: SessionOutcome(
+              outcome: const SessionOutcome(
                 level: 1,
                 session: 0,
                 isCheck: false,
@@ -1557,7 +1557,7 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
                 coins: 60,
                 xp: 40,
                 stars: null,
-                rounds: <RoundLog>[],
+                rounds: const <RoundLog>[],
               ),
             ),
           ),

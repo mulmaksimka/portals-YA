@@ -14,7 +14,6 @@ import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
-import 'training_data.dart';
 import 'training_widgets.dart';
 
 /// «Вспомни слово» — письменное воспоминание без готового списка
@@ -86,7 +85,7 @@ class _RecallTrainingScreenState extends ConsumerState<RecallTrainingScreen> {
     // Пустой ввод не считается попыткой: проверке нечего сверять.
     if (answer.isEmpty) return;
 
-    final bool isCorrect = AnswerChecker(AnswerNormalizer())
+    final bool isCorrect = const AnswerChecker(AnswerNormalizer())
         .check(answer: answer, acceptedAnswers: <String>[word.ru])
         .isCorrect;
     ref.recordAttempt(
