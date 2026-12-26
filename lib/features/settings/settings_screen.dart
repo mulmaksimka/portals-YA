@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/notifications/reminder_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/version.dart';
 import 'backup/backup_section.dart';
+import '../../core/diagnostics/diagnostic_log.dart';
 
 /// Настройки: звук, озвучка слов, вибро-режим тени, гайд,
 /// аккаунт и сведения о приложении.
@@ -108,6 +110,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ReminderService.instance.scheduleDaily(
       hour: _reminderHour,
       minute: _reminderMinute,
+    );
+  }
+
+
+  String _diagnosticsSubtitle() {
+    final DiagnosticLog? log = ref.read(diagnosticLogProvider);
+    if (log == null) {
+      return 'Лог ошибок недоступен';
+    }
+    final DiagnosticRecord? last = log.getLast();
+    if (last == null) {
+      return 'Записей об ошибках нет';
+    }
+    return 'Последняя ошибка: ${last.time}';
+  }
+
+  Future<void> _showDiagnostics(BuildContext context) async {
+    final DiagnosticLog? log = ref.read(diagnosticLogProvider);
+    if (log == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Диагностика недоступна в этой сборке'),
+      ));
+      return;
+    }
+    final DiagnosticRecord? last = log.getLast();
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Диагностика'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: last == null
+              ? const Text(
+                  'Записей об ошибках нет — приложение работало без ошибок '
+                  'отображения.')
+              : SingleChildScrollView(
+                  child: Text(last.asReport()),
+                ),
+        ),
+        actions: <Widget>[
+          if (last != null)
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: last.asReport()));
+                Navigator.of(context).pop();
+              },
+              child: const Text('Скопировать'),
+            ),
+          if (last != null)
+            TextButton(
+              onPressed: () async {
+                await log.clear();
+                if (!mounted) return;
+                setState(() {});
+                Navigator.of(context).pop();
+              },
+              child: const Text('Очистить'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -218,6 +285,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               leading: Icon(Icons.info_outline),
               title: Text('О приложении'),
               subtitle: Text('Portals v$appVersion'),
+            ),
+
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.bug_report_outlined),
+              title: const Text('Диагностика'),
+              subtitle: Text(_diagnosticsSubtitle()),
+              onTap: () => _showDiagnostics(context),
             ),
             const SizedBox(height: 16),
             Padding(
