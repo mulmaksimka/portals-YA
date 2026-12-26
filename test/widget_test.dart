@@ -827,12 +827,14 @@ void main() {
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWithValue(
-            const VillageContent(
+villageContentProvider.overrideWith(
+            (ref) => Future.value(
+              const VillageContent(
               levels: villageLevels,
               topics: wordTopics,
               topicsOrder: wordTopicsOrder,
               quests: villageDialogs,
+            ),
             ),
           ),
           ],
@@ -1810,12 +1812,14 @@ villageContentProvider.overrideWithValue(
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWithValue(
-            const VillageContent(
+villageContentProvider.overrideWith(
+            (ref) => Future.value(
+              const VillageContent(
               levels: villageLevels,
               topics: wordTopics,
               topicsOrder: wordTopicsOrder,
               quests: villageDialogs,
+            ),
             ),
           ),
           ],
