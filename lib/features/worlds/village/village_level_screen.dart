@@ -5,6 +5,7 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/dialogs_village.dart';
+import '../../statistics/error_review_screen.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'dialog_quest_screen.dart';
@@ -131,6 +132,20 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
     }
   }
 
+  Future<void> _openErrorReview() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            ErrorReviewScreen(world: widget.world),
+      ),
+    );
+    // Тренировка могла исправить ошибки — перечитываем список и карту.
+    ref.invalidate(errorReviewItemsProvider);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ProfileStore store = ref.watch(profileStoreProvider);
@@ -138,6 +153,9 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
 
     final int sessionsDone = store.sessionsDoneFor(_level);
     final int stars = store.starsFor(_level);
+
+    final int errorCount =
+        ref.watch(errorReviewItemsProvider).valueOrNull?.length ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -292,6 +310,21 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                     done: false,
                     locked: false,
                     onTap: _openRaid,
+                  ),
+                  // Тренировка по ошибкам: слова с последней неверной
+                  // попыткой из истории попыток (INC-051). Всегда
+                  // доступна — как остальные тренировочные механики.
+                  _NodeCard(
+                    icon: errorCount > 0
+                        ? Icons.error_outline
+                        : Icons.verified,
+                    title: 'Повторение ошибок',
+                    subtitle: errorCount > 0
+                        ? 'Ошибок: $errorCount · тренируйся и исправляй'
+                        : 'Ошибок нет — так держать!',
+                    done: false,
+                    locked: false,
+                    onTap: _openErrorReview,
                   ),
                   if (stars >= 1)
                     Padding(
