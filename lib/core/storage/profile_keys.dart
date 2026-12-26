@@ -131,13 +131,6 @@ abstract final class ProfileKeys {
   /// пустая история (легитимное начальное состояние). Формат и лимиты —
   /// docs/storage/STORAGE_SCHEMA.md (раздел 3 и дополнение шага 83).
   static const String learningActivityHistory = 'learningActivityHistory';
-
-  /// История учебных сессий (AUD-INTG-002, INC-054): List<Map> со
-  /// статистикой завершённых сессий. Новый ключ — расширение схемы
-  /// профиля: не мигрируется, не читается снимком; отсутствие ключа =
-  /// пустая история (легитимное начальное состояние). Формат и лимиты —
-  /// docs/storage/STORAGE_SCHEMA.md (раздел 3 и дополнение шага 83).
-  static const String learningActivityHistory = 'learningActivityHistory';
 }
 
 /// Ошибка операции с профилем.

@@ -23,7 +23,7 @@ Future<void> pumpSection(
       overrides: <Override>[
         learningActivityRepositoryProvider.overrideWithValue(history),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Scaffold(
           body: SafeArea(
             child: ListView(children: <Widget>[StatisticsSection()]),
