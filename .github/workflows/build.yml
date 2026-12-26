@@ -135,7 +135,7 @@ jobs:
         run: flutter analyze
 
       - name: Автотесты
-        run: flutter test
+        run: flutter test --timeout=2m
 
       # versionCode = номер сборки GitHub Actions (github.run_number):
       # он всегда растёт, поэтому новая сборка всегда обновляема

@@ -94,6 +94,22 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
       // Шаги 108–110: формат, размер, версия схемы, целостность.
       // Любое нарушение — GameFailure до показа диалога.
       final BackupSummary summary = service.summarize(payload.content);
+      // INV-004: копия со схемой новее текущей — отказ ДО диалога
+      // подтверждения: пользователь видит сообщение, диалог не открыт,
+      // профиль не тронут (ТЗ 3.1.20, шаг 108–110).
+      if (summary.metadata.schemaVersion >
+          AppVersion.profileSchemaVersion) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Не удалось восстановить копию: копия создана в более новой '
+              'версии (${summary.metadata.schemaVersion}, текущая '
+              '${AppVersion.profileSchemaVersion}). Обновите приложение.',
+            ),
+          ),
+        );
+        return;
+      }
       if (!mounted) return;
       final bool? confirmed = await showDialog<bool>(
         context: context,
