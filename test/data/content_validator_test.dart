@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portals/data/content/content_validator.dart';
 
 Map<String, Object?> _baseWords() {
-  String word(String en, String ru, {bool rare = false}) =>
+  Map<String, Object?> word(String en, String ru, {bool rare = false}) =>
       <String, Object?>{
         'en': en,
         'ru': ru,
