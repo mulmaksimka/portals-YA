@@ -96,7 +96,7 @@ void main() {
 
   test('повреждённые записи пропускаются', () async {
     final Box box = await openProfileBox();
-    await box.put(ProfileKeys.learningAttemptHistory, <Map<String, Object?>>[
+    await box.put(ProfileKeys.learningAttemptHistory, <Object>[
       <String, Object?>{
         'exerciseId': 'bread',
         'prompt': 'bread',

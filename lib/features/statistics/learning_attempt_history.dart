@@ -25,6 +25,8 @@
 // История ограничена [maxRecords] самыми свежими записями (по
 // attemptedAt), чтобы бокс профиля не рос безгранично.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
