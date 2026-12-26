@@ -23,7 +23,6 @@ import 'package:portals/features/worlds/village/error_review_training_screen.dar
 import 'package:portals/features/worlds/village/training_data.dart';
 import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/data/content/content_repository.dart';
-import 'package:portals/data/content/village_models.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
 late final List<VillageLevelWords> villageLevels;

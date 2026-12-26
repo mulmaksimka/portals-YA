@@ -18,7 +18,6 @@ import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/game_days.dart';
 import 'package:portals/core/time/streaks.dart';
 import 'package:portals/data/content/content_repository.dart';
-import 'package:portals/data/content/village_models.dart';
 import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';

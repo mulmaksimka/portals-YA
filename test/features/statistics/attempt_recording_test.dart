@@ -19,7 +19,6 @@ import 'package:portals/core/learning/error_review.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/data/content/content_repository.dart';
-import 'package:portals/data/content/village_models.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/word_eater_screen.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
@@ -96,18 +95,18 @@ void main() {
     );
 
     // Тап по второму варианту первого раунда (индекс 1).
-    await tester.tap(find.text(round0.options[1]).first);
+    await tester.tap(find.text(round0().options[1]).first);
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
 
     final List<LearningExerciseRecord> records = await history.getAll();
     expect(records, hasLength(1));
     final LearningExerciseRecord record = records.single;
-    expect(record.exerciseId, round0.word.en);
-    expect(record.prompt, round0.word.en);
-    expect(record.answer, round0.options[1]);
-    expect(record.expectedAnswers, <String>[round0.options[round0.correctIndex]]);
-    expect(record.isCorrect, 1 == round0.correctIndex);
+    expect(record.exerciseId, round0().word.en);
+    expect(record.prompt, round0().word.en);
+    expect(record.answer, round0().options[1]);
+    expect(record.expectedAnswers, <String>[round0().options[round0().correctIndex]]);
+    expect(record.isCorrect, 1 == round0().correctIndex);
   });
 
   testWidgets('без подмены истории запись — no-op, экран жив',
@@ -125,7 +124,7 @@ void main() {
       ],
     );
 
-    await tester.tap(find.text(round0.options[1]).first);
+    await tester.tap(find.text(round0().options[1]).first);
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
 
