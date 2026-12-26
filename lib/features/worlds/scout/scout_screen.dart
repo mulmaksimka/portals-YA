@@ -11,7 +11,6 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/content/village_content_provider.dart';
-import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
 import '../village/session_result_screen.dart';

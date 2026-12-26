@@ -6,7 +6,6 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../../data/content/village_content_provider.dart';
-import '../../data/words_village.dart';
 import '../worlds/world_info.dart';
 import 'repeat_game_screen.dart';
 
