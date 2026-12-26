@@ -163,7 +163,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             TextButton(
               onPressed: () async {
                 await log.clear();
-                if (!mounted) return;
+                if (!context.mounted) return;
                 setState(() {});
                 Navigator.of(context).pop();
               },
