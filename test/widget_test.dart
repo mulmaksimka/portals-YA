@@ -660,7 +660,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.68'), findsOneWidget);
+      expect(find.text('v0.19.69'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -825,6 +825,51 @@ void main() {
 
       expect(find.byIcon(Icons.volume_off), findsOneWidget);
       expect(fake.voiceOn, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Повторное прохождение: пройденная сессия запускается заново и повторяется с результата',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(
+        placementDone: true,
+        sessionsDoneLevel1: 1,
+      );
+      await pumpVillage(tester, fake);
+
+      // Пройденная сессия остаётся доступной и открывается заново.
+      await tester.tap(find.text('Сессия 1'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump();
+
+      // Повторная сессия собирается из реального контента: 5 новых слов
+      // сессии плюс закрепление (повторяемых ещё нет - новые слова).
+      for (int round = 0; round < 10; round++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Сессия завершена'), findsOneWidget);
+      // Повторяемая награда (D-01): начисляется за каждую сессию.
+      expect(fake.coins, greaterThan(0));
+      // Повтор не сбрасывает отметку сессии.
+      expect(fake.sessionsDoneFor(1), 1);
+
+      // Кнопка «Ещё раз» возвращает в спринт той же сессии.
+      await tester.tap(find.text('Ещё раз'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump();
+      expect(
+          find.byKey(const ValueKey<String>('speakWord')), findsOneWidget);
+      expect(fake.sessionsDoneFor(1), 1);
     },
   );
 
