@@ -6,6 +6,8 @@
 /// Типы живут здесь; провайдер villageContentProvider реэкспортирует их,
 /// экранам отдельные импорты литеральных файлов больше не нужны.
 
+library;
+
 import 'package:flutter/material.dart';
 
 class SprintWord {
