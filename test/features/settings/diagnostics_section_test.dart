@@ -59,7 +59,7 @@ void main() {
       await pumpSettings(tester, InMemoryDiagnosticLog());
 
       expect(find.text('Записей об ошибках нет'), findsOneWidget);
-      expect(find.byIcon(Icons.bug_report), findsOneWidget);
+      expect(find.byIcon(Icons.bug_report_outlined), findsOneWidget);
 
       await openDiagnostics(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
