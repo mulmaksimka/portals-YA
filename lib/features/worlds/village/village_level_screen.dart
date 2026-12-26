@@ -71,7 +71,7 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
   Future<void> _openDialog() async {
     // Контент теперь асинхронный (этап 2 A3-07): читаем перед навигацией.
     final VillageContent content = await ref.read(villageContentProvider.future);
-    if (!context.mounted) return;
+    if (!mounted) return;
     final VillageDialogQuest quest = content.quests
         .firstWhere((VillageDialogQuest q) => q.level == _level);
     await Navigator.of(context).push(
