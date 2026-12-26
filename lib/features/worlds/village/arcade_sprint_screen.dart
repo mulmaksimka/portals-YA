@@ -6,13 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dictionary/dictionary_service.dart';
 import '../../../core/game/reward_service.dart';
-import '../../../core/game/sprint_session.dart';
+import '../../../core/game/sprint_session!.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'training_data.dart';
@@ -72,13 +72,13 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   static const int _flightMsSession = 6000;
   static const int _flightMsCheck = 5000;
 
-  late final List<_Round> _rounds;
-  late final int _flightMs;
+  List<_Round>? _rounds;
+  int? _flightMs;
 
   int _roundIndex = 0;
 
   /// Вся счётная механика спринта — в чистом классе SprintSession.
-  late SprintSession _session;
+  SprintSession? _session;
 
   bool _answered = false;
   int _chosenIndex = -1;
@@ -104,8 +104,13 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         SnackBar(content: Text(problem)),
       );
     });
+  }
 
-    final VillageLevelWords data = villageLevels[widget.level - 1];
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
+    final VillageLevelWords data = content.levels[widget.level - 1];
     if (widget.isCheck) {
       _rounds = <_Round>[
         for (final SprintWord word in data.checkWords)
@@ -119,7 +124,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       // и уже пройденные сессии текущего уровня.
       final List<SprintWord> repeatPool = <SprintWord>[];
       for (int l = 1; l < widget.level; l++) {
-        for (final List<SprintWord> s in villageLevels[l - 1].sessions) {
+        for (final List<SprintWord> s in content.levels[l - 1].sessions) {
           repeatPool.addAll(s);
         }
       }
@@ -153,7 +158,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     }
 
     _session =
-        SprintSession(totalRounds: _rounds.length, isCheck: widget.isCheck);
+        SprintSession(totalRounds: _rounds!.length, isCheck: widget.isCheck);
   }
 
   _Round _buildRound(
@@ -184,14 +189,14 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   // ---------- Игровая логика ----------
 
   void _onSelect(int index) {
     if (_answered || _isFinished) return;
 
-    final _Round round = _rounds[_roundIndex];
+    final _Round round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -207,7 +212,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
 
     if (isCorrect) {
       // Бонус за скорость: чем раньше ответ, тем он больше (до 10 очков).
-      _session.answer(correct: true, timeFraction: _timeFraction);
+      _session!.answer(correct: true, timeFraction: _timeFraction);
       _logs.add(RoundLog(
         en: round.word.en,
         ru: round.word.ru,
@@ -221,7 +226,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       ref.read(speechServiceProvider).speak(round.word.en);
 
       if (round.word.rare &&
-          !_session.legendaryFound.contains(round.word.en)) {
+          !_session!.legendaryFound.contains(round.word.en)) {
         ref.read(soundServiceProvider).play(SoundEffect.chest);
         _openChest(round.word);
       } else {
@@ -229,7 +234,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         _scheduleAdvance();
       }
     } else {
-      _session.answer(correct: false);
+      _session!.answer(correct: false);
       _logs.add(RoundLog(
         en: round.word.en,
         ru: round.word.ru,
@@ -248,9 +253,9 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
 
   void _onTimeUp() {
     if (_answered || _isFinished) return;
-    final _Round round = _rounds[_roundIndex];
+    final _Round round = _rounds![_roundIndex];
 
-    _session.answer(correct: false);
+    _session!.answer(correct: false);
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
@@ -269,7 +274,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   void _openChest(SprintWord word) {
     _advanceTimer?.cancel();
     setState(() {
-      _session.openChest(word.en);
+      _session!.openChest(word.en);
     });
 
     showDialog<void>(
@@ -335,9 +340,9 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     final int sessionKey = widget.isCheck ? 4 : widget.session;
     final int previousBest = store.bestScoreFor(widget.level, sessionKey);
 
-    final int earnedCoins = _session.earnedCoins;
-    final int earnedXp = _session.earnedXp;
-    final int? stars = _session.stars;
+    final int earnedCoins = _session!.earnedCoins;
+    final int earnedXp = _session!.earnedXp;
+    final int? stars = _session!.stars;
 
     // D-01: награда проходит через RewardService (повторяемое
     // начисление за каждую сессию); прогресс записывается отдельно и
@@ -363,15 +368,15 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     await store.saveLevelResult(
       level: widget.level,
       session: sessionKey,
-      score: _session.score,
+      score: _session!.score,
       earnedCoins: 0,
       earnedXp: 0,
       isCheck: widget.isCheck,
       stars: stars ?? 0,
       legendaryWord:
-          _session.legendaryFound.isEmpty
+          _session!.legendaryFound.isEmpty
               ? null
-              : _session.legendaryFound.first,
+              : _session!.legendaryFound.first,
     );
 
     if (!mounted) return;
@@ -383,11 +388,11 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
             level: widget.level,
             session: sessionKey,
             isCheck: widget.isCheck,
-            score: _session.score,
+            score: _session!.score,
             previousBest: previousBest,
-            correctCount: _session.correctCount,
-            totalCount: _rounds.length,
-            bestCombo: _session.bestCombo,
+            correctCount: _session!.correctCount,
+            totalCount: _rounds!.length,
+            bestCombo: _session!.bestCombo,
             coins: earnedCoins,
             xp: earnedXp,
             stars: stars,
@@ -402,13 +407,26 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return Scaffold(
+        appBar:
+            AppBar(title: const Text('Аркадный спринт'), centerTitle: true),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    final _Round round = _rounds[_roundIndex];
+    final _Round round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -424,7 +442,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
             padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: Text(
-                'Раунд ${_roundIndex + 1} из ${_rounds.length}',
+                'Раунд ${_roundIndex + 1} из ${_rounds!.length}',
                 style: textTheme.bodySmall,
               ),
             ),
@@ -445,12 +463,12 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '${_session.score}',
+                    '${_session!.score}',
                     style: textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const Spacer(),
-                  if (_session.multiplier > 1)
+                  if (_session!.multiplier > 1)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
@@ -459,7 +477,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        'Серия ×${_session.multiplier}',
+                        'Серия ×${_session!.multiplier}',
                         style: textTheme.labelMedium
                             ?.copyWith(color: AppTheme.portalTeal),
                       ),

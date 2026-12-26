@@ -10,8 +10,8 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../../data/loot_items.dart';
-import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -76,10 +76,10 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
   static const int _minBossRounds = 3;
 
   late final Random _rnd;
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   /// Раунды финального босса — редкие (сложные) слова уровней.
-  late final List<TrainingRound> _bossRounds;
+  List<TrainingRound>? _bossRounds;
 
   int _roomIndex = 0;
   int _chests = 0;
@@ -107,22 +107,28 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
+  }
+
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
     _rounds = buildTrainingRounds(
-      pool: villageLevels[widget.level - 1].allWords,
+      pool: content.levels[widget.level - 1].allWords,
       count: _totalRooms,
       optionCount: 4,
       random: _rnd,
     );
-    _bossRounds = _buildBossRounds();
+    _bossRounds = _buildBossRounds(content);
   }
 
   /// Босс говорит редкими словами уровней 1..level. Если редких
   /// меньше трёх — добираем обычными словами уровня, чтобы бой
   /// был боём, а не одним вопросом.
-  List<TrainingRound> _buildBossRounds() {
+  List<TrainingRound> _buildBossRounds(VillageContent content) {
     final List<SprintWord> pool = <SprintWord>[
       for (int l = 1; l <= widget.level; l++)
-        ...villageLevels[l - 1].allWords,
+        ...content.levels[l - 1].allWords,
     ];
     final List<String> rare = <String>[];
     for (final SprintWord w in pool) {
@@ -132,7 +138,7 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
     }
     if (rare.length < _minBossRounds) {
       final List<SprintWord> level = List<SprintWord>.of(
-          villageLevels[widget.level - 1].allWords)
+          content.levels[widget.level - 1].allWords)
         ..shuffle(_rnd);
       for (final SprintWord w in level) {
         if (rare.length >= _minBossRounds) break;
@@ -153,18 +159,19 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
     super.dispose();
   }
 
-  bool get _isBossPhase => _roomIndex >= _rounds.length;
+  bool get _isBossPhase => _roomIndex >= (_rounds?.length ?? 0);
 
-  int get _bossRoundIndex => _roomIndex - _rounds.length;
+  int get _bossRoundIndex => _roomIndex - (_rounds?.length ?? 0);
 
-  bool get _isFinished => _roomIndex >= _rounds.length + _bossRounds.length;
+  bool get _isFinished =>
+      _roomIndex >= (_rounds?.length ?? 0) + (_bossRounds?.length ?? 0);
 
   DungeonEnemy get _currentEnemy =>
       _isBossPhase ? dungeonBoss : dungeonEnemies[_roomIndex];
 
   TrainingRound get _currentRound => _isBossPhase
-      ? _bossRounds[_bossRoundIndex]
-      : _rounds[_roomIndex];
+      ? _bossRounds![_bossRoundIndex]
+      : _rounds![_roomIndex];
 
   // ---------- Игровая логика ----------
 
@@ -346,6 +353,18 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return Scaffold(
+        appBar: AppBar(title: const Text('Подземелье'), centerTitle: true),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
@@ -382,7 +401,7 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
                     Expanded(
                       child: Text(
                         _isBossPhase
-                            ? 'Босс! Щит ${_bossRoundIndex + 1} из ${_bossRounds.length}'
+                            ? 'Босс! Щит ${_bossRoundIndex + 1} из ${_bossRounds!.length}'
                             : 'Враг ${_roomIndex + 1} из $_totalRooms',
                         style: textTheme.bodySmall
                             ?.copyWith(color: Colors.white70),
@@ -443,8 +462,8 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
                     : _isBossPhase
                         ? (_wrong
                             ? 'Босс отбился! -1 факел'
-                            : 'Босс ранен! ($_bossHits/${_bossRounds.length})'
-                                '${_bossHits == _bossRounds.length ? ' Победа!' : ''}')
+                            : 'Босс ранен! ($_bossHits/${_bossRounds!.length})'
+                                '${_bossHits == _bossRounds!.length ? ' Победа!' : ''}')
                         : (_revealed != null
                             ? '${enemy.name} повержен! '
                                 'Лут: ${_revealed!.name} · '
