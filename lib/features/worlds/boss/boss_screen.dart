@@ -12,7 +12,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/loot_items.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
 import '../village/session_result_screen.dart';
@@ -47,7 +47,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   final BossFight _fight = BossFight();
 
   late final Random _rnd;
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   int _roundIndex = 0;
   bool _answered = false;
@@ -61,6 +61,9 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
+  }
+
+  void _initRounds(VillageContent content) {
     _rounds = buildMixedRounds(
       pool: <SprintWord>[
         for (final VillageLevelWords data in villageLevels) ...data.allWords,
@@ -77,13 +80,13 @@ class _BossScreenState extends ConsumerState<BossScreen> {
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   // ---------- Игровая логика ----------
 
   void _onSelect(int index) {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -124,7 +127,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
 
   void _onTimeUp() {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
@@ -256,13 +259,24 @@ class _BossScreenState extends ConsumerState<BossScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(

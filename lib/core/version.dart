@@ -10,10 +10,10 @@ class AppVersion {
   static const int major = 0;
   static const int minor = 19;
   static const int patch = 66;
-  static const int buildNumber = 99;
-  static const String version = '0.19.66';
-  static const String fullVersion = '0.19.66+99';
-  static const String displayVersion = 'v0.19.66';
+  static const int buildNumber = 100;
+  static const String version = '0.19.67';
+  static const String fullVersion = '0.19.67+100';
+  static const String displayVersion = 'v0.19.67';
   static const String releaseChannel = 'MVP';
   static const String releaseName = 'Пробуждение портала';
   static const String supportedPlatform = 'Android';

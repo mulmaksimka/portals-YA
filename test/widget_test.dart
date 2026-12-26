@@ -654,7 +654,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.66'), findsOneWidget);
+      expect(find.text('v0.19.67'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -1713,7 +1713,19 @@ villageContentProvider.overrideWith(
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          overrides: [
+            profileStoreProvider.overrideWithValue(fake),
+            villageContentProvider.overrideWith(
+              (ref) => Future.value(
+                const VillageContent(
+                  levels: villageLevels,
+                  topics: wordTopics,
+                  topicsOrder: wordTopicsOrder,
+                  quests: villageDialogs,
+                ),
+              ),
+            ),
+          ],,
           child: MaterialApp(
             home: RepeatGameScreen(world: worlds.first, random: Random(7)),
           ),
@@ -2079,7 +2091,19 @@ villageContentProvider.overrideWith(
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          overrides: [
+            profileStoreProvider.overrideWithValue(fake),
+            villageContentProvider.overrideWith(
+              (ref) => Future.value(
+                const VillageContent(
+                  levels: villageLevels,
+                  topics: wordTopics,
+                  topicsOrder: wordTopicsOrder,
+                  quests: villageDialogs,
+                ),
+              ),
+            ),
+          ],
           child: const MaterialApp(home: WorldMapScreen()),
         ),
       );

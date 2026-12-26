@@ -21,6 +21,8 @@ import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/error_review_training_screen.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
+import 'package:portals/data/content/village_content_provider.dart';
+import 'package:portals/data/dialogs_village.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
@@ -41,7 +43,9 @@ class _FakeSpeechService extends SpeechService {
 TrainingRound _roundOf(String en, {required int seed}) {
   return buildScoutRounds(
     dueWords: <String>[en],
-    optionPool: villageDictionaryWords,
+    optionPool: <SprintWord>[
+      for (final VillageLevelWords level in villageLevels) ...level.allWords,
+    ],
     optionCount: 4,
     random: Random(seed),
   ).first;
@@ -55,7 +59,18 @@ Future<void> _pumpTraining(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: overrides,
+      overrides: overrides + <Override>[
+        villageContentProvider.overrideWith(
+          (ref) => Future.value(
+            const VillageContent(
+              levels: villageLevels,
+              topics: wordTopics,
+              topicsOrder: wordTopicsOrder,
+              quests: villageDialogs,
+            ),
+          ),
+        ),
+      ],
       child: MaterialApp(
         home: ErrorReviewTrainingScreen(
           world: worlds.first,

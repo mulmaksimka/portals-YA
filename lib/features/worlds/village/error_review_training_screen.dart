@@ -10,7 +10,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
@@ -53,7 +53,7 @@ class _ErrorReviewTrainingScreenState
   static const int _maxRounds = 8;
 
   late final Random _rnd;
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   int _roundIndex = 0;
   int _correct = 0;
@@ -66,13 +66,18 @@ class _ErrorReviewTrainingScreenState
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
+  }
+
+  void _initRounds(VillageContent content) {
     final List<String> chosen = List<String>.of(widget.words);
     if (chosen.length > _maxRounds) {
       chosen.removeRange(_maxRounds, chosen.length);
     }
     _rounds = buildScoutRounds(
       dueWords: chosen,
-      optionPool: villageDictionaryWords,
+      optionPool: <SprintWord>[
+        for (final VillageLevelWords level in content.levels) ...level.allWords,
+      ],
       optionCount: 4,
       random: _rnd,
     );
@@ -84,11 +89,11 @@ class _ErrorReviewTrainingScreenState
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   Future<void> _onSelect(int index) async {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -145,7 +150,7 @@ class _ErrorReviewTrainingScreenState
 
   Future<void> _finish() async {
     final ProfileStore store = ref.read(profileStoreProvider);
-    final bool allPassed = _correct == _rounds.length && _rounds.isNotEmpty;
+    final bool allPassed = _correct == _rounds!.length && _rounds!.isNotEmpty;
     final int earnedCoins = _correct * 10 + (allPassed ? 20 : 0);
     final int earnedXp = _correct * 5;
     final int score = _correct * 100;
@@ -193,7 +198,7 @@ class _ErrorReviewTrainingScreenState
             score: score,
             previousBest: store.trainingBestFor('error_review', 0),
             correctCount: _correct,
-            totalCount: _rounds.length,
+            totalCount: _rounds!.length,
             bestCombo: 0,
             coins: earnedCoins,
             xp: earnedXp,
@@ -219,10 +224,21 @@ class _ErrorReviewTrainingScreenState
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
     // Пустой список раундов (слова вне словаря или уже исправлены)
     // проверяется раньше _isFinished: иначе пустой список показал бы
     // индикатор загрузки вместо заглушки.
-    if (_rounds.isEmpty) {
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_rounds!.isEmpty) {
       final TextTheme textTheme = Theme.of(context).textTheme;
       return Scaffold(
         appBar: AppBar(
@@ -251,7 +267,7 @@ class _ErrorReviewTrainingScreenState
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -272,7 +288,7 @@ class _ErrorReviewTrainingScreenState
                         color: AppTheme.portalTeal, size: 20),
                     const SizedBox(width: 6),
                     Text(
-                      'Слово ${_roundIndex + 1} из ${_rounds.length}',
+                      'Слово ${_roundIndex + 1} из ${_rounds!.length}',
                       style: textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
