@@ -3,7 +3,9 @@
 /// Значения синхронизируются с pubspec.yaml и test/widget_test.dart.
 /// Фактический Android versionCode задаётся отдельно в CI
 /// (номер запуска GitHub Actions).
-import '../storage/profile_migrations.dart';
+
+library;
+import 'storage/profile_migrations.dart';
 
 class AppVersion {
   AppVersion._();
