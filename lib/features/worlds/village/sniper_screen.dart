@@ -73,7 +73,6 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     )..repeat();
-    _startRound();
   }
 
   @override
@@ -94,6 +93,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
       optionCount: 3,
       random: widget.random,
     );
+    _startRound();
   }
 
   bool get _isFinished => _roundIndex >= _rounds!.length;

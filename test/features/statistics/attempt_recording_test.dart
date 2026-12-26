@@ -17,6 +17,7 @@ import 'package:portals/core/speech/speech_service.dart';
 import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/learning/error_review.dart';
 import 'package:portals/core/storage/profile_store.dart';
+import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/word_eater_screen.dart';
@@ -43,7 +44,18 @@ Future<void> _pumpWordEater(
 }) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: overrides,
+      overrides: overrides + <Override>[
+        villageContentProvider.overrideWith(
+          (ref) => Future.value(
+            const VillageContent(
+              levels: villageLevels,
+              topics: wordTopics,
+              topicsOrder: wordTopicsOrder,
+              quests: villageDialogs,
+            ),
+          ),
+        ),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: WordEaterScreen(
