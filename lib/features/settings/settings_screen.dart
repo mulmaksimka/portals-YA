@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/notifications/reminder_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/version.dart';
+import 'backup/backup_section.dart';
 
 /// Настройки: звук, озвучка слов, вибро-режим тени, гайд,
 /// аккаунт и сведения о приложении.
@@ -196,6 +197,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => _pickTime(context),
               ),
             const Divider(),
+            const Divider(),
+            const ListTile(
+              leading: Icon(Icons.backup_outlined),
+              title: Text('Резервное копирование'),
+              subtitle: Text('Копия прогресса в файл и обратно'),
+            ),
+            const BackupSection(),
             ListTile(
               leading: const Icon(Icons.auto_stories_outlined),
               title: const Text('Правила игры и гайд'),
