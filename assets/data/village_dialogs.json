@@ -1,0 +1,262 @@
+{
+  "quests": [
+    {
+      "level": 1,
+      "scene": "Рынок",
+      "npcName": "Tom",
+      "npcIcon": "storefront",
+      "coins": 30,
+      "xp": 20,
+      "steps": [
+        {
+          "npcEn": "Good morning! I have bread, water and milk.",
+          "npcRu": "Доброе утро! У меня есть хлеб, вода и молоко.",
+          "replies": [
+            {
+              "en": "I want bread, please.",
+              "ru": "Хлеб, пожалуйста.",
+              "isCorrect": true
+            },
+            {
+              "en": "My cat is big.",
+              "ru": "Мой кот большой."
+            },
+            {
+              "en": "The door is green.",
+              "ru": "Дверь зелёная."
+            }
+          ]
+        },
+        {
+          "npcEn": "Bread for you! Ten coins, please.",
+          "npcRu": "Хлеб для тебя! Десять монет, пожалуйста.",
+          "replies": [
+            {
+              "en": "Here is the money. Thank you!",
+              "ru": "Вот деньги. Спасибо!",
+              "isCorrect": true
+            },
+            {
+              "en": "I am a dog.",
+              "ru": "Я — собака."
+            },
+            {
+              "en": "The rain is on the road.",
+              "ru": "Дождь на дороге."
+            }
+          ]
+        },
+        {
+          "npcEn": "Thank you! Do you want milk too?",
+          "npcRu": "Спасибо! Хочешь ещё молоко?",
+          "replies": [
+            {
+              "en": "Yes, milk and water, please.",
+              "ru": "Да, молоко и воду, пожалуйста.",
+              "isCorrect": true
+            },
+            {
+              "en": "No, I have no book.",
+              "ru": "Нет, у меня нет книги."
+            },
+            {
+              "en": "The sun is in my house.",
+              "ru": "Солнце в моём доме."
+            }
+          ]
+        },
+        {
+          "npcEn": "Good shopping! See you!",
+          "npcRu": "Удачной покупки! До встречи!",
+          "replies": [
+            {
+              "en": "Bye! See you!",
+              "ru": "Пока! До встречи!",
+              "isCorrect": true
+            },
+            {
+              "en": "The lantern is on the table.",
+              "ru": "Фонарь на столе."
+            },
+            {
+              "en": "My key is new.",
+              "ru": "Мой ключ новый."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "scene": "Лесная тропа",
+      "npcName": "Anna",
+      "npcIcon": "terrain",
+      "coins": 30,
+      "xp": 20,
+      "steps": [
+        {
+          "npcEn": "Good afternoon! Look at my owl. It lives in the forest.",
+          "npcRu": "Добрый день! Посмотри на мою сову. Она живёт в лесу.",
+          "replies": [
+            {
+              "en": "Hello! Your owl is beautiful.",
+              "ru": "Привет! Твоя сова красивая.",
+              "isCorrect": true
+            },
+            {
+              "en": "I have a big horse.",
+              "ru": "У меня есть большая лошадь."
+            },
+            {
+              "en": "The bridge is made of stone.",
+              "ru": "Мост сделан из камня."
+            }
+          ]
+        },
+        {
+          "npcEn": "We walk on the path to the river. Watch out for the wolf!",
+          "npcRu": "Мы идём по тропе к реке. Берегись волка!",
+          "replies": [
+            {
+              "en": "Where is the wolf? I see its eyes.",
+              "ru": "Где волк? Я вижу его глаза.",
+              "isCorrect": true
+            },
+            {
+              "en": "The fire is in the window.",
+              "ru": "Огонь в окне."
+            },
+            {
+              "en": "My cup has honey.",
+              "ru": "В моей чашке мёд."
+            }
+          ]
+        },
+        {
+          "npcEn": "Let us eat. I have honey and an apple.",
+          "npcRu": "Давай поедим. У меня есть мёд и яблоко.",
+          "replies": [
+            {
+              "en": "Thank you! I love honey with an apple.",
+              "ru": "Спасибо! Обожаю мёд с яблоком.",
+              "isCorrect": true
+            },
+            {
+              "en": "The stars are in the river.",
+              "ru": "Звёзды в реке."
+            },
+            {
+              "en": "The bird sits on a stone.",
+              "ru": "Птица сидит на камне."
+            }
+          ]
+        },
+        {
+          "npcEn": "The path ends at the old bridge. Cross it and good luck!",
+          "npcRu": "Тропа заканчивается у старого моста. Переходи и удачи!",
+          "replies": [
+            {
+              "en": "Thank you for the walk! Goodbye!",
+              "ru": "Спасибо за прогулку! До свидания!",
+              "isCorrect": true
+            },
+            {
+              "en": "My owl drinks milk.",
+              "ru": "Моя сова пьёт молоко."
+            },
+            {
+              "en": "The wolf has a cup.",
+              "ru": "У волка есть чашка."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "scene": "Кузница Стража",
+      "npcName": "Erik",
+      "npcIcon": "construction",
+      "coins": 40,
+      "xp": 30,
+      "steps": [
+        {
+          "npcEn": "Welcome, hero! You want a sword for the cave?",
+          "npcRu": "Добро пожаловать, герой! Тебе нужен меч для пещеры?",
+          "replies": [
+            {
+              "en": "Yes! I have a torch and a map.",
+              "ru": "Да! У меня есть факел и карта.",
+              "isCorrect": true
+            },
+            {
+              "en": "The tower is gold.",
+              "ru": "Башня золотая."
+            },
+            {
+              "en": "My boat is on the hill.",
+              "ru": "Моя лодка на холме."
+            }
+          ]
+        },
+        {
+          "npcEn": "Take this shield. Arrows from the tower are fast at night.",
+          "npcRu": "Возьми этот щит. Стрелы из башни быстры ночью.",
+          "replies": [
+            {
+              "en": "I will hide behind the shield.",
+              "ru": "Я спрячусь за щитом.",
+              "isCorrect": true
+            },
+            {
+              "en": "The wizard is on the water.",
+              "ru": "Волшебник на воде."
+            },
+            {
+              "en": "The echo is my sword.",
+              "ru": "Эхо — мой меч."
+            }
+          ]
+        },
+        {
+          "npcEn": "In the cave lives the dragon. It guards gold and a gem.",
+          "npcRu": "В пещере живёт дракон. Он сторожит золото и самоцвет.",
+          "replies": [
+            {
+              "en": "I want the gem, not the gold.",
+              "ru": "Мне нужен самоцвет, не золото.",
+              "isCorrect": true
+            },
+            {
+              "en": "The night is in the cave.",
+              "ru": "Ночь в пещере."
+            },
+            {
+              "en": "My torch is on the boat.",
+              "ru": "Мой факел на лодке."
+            }
+          ]
+        },
+        {
+          "npcEn": "Then follow the map to the portal. Good luck, hero!",
+          "npcRu": "Тогда иди по карте к порталу. Удачи, герой!",
+          "replies": [
+            {
+              "en": "Thank you, Erik! The portal will open tonight!",
+              "ru": "Спасибо, Эрик! Портал откроется сегодня ночью!",
+              "isCorrect": true
+            },
+            {
+              "en": "The cave is my shield.",
+              "ru": "Пещера — мой щит."
+            },
+            {
+              "en": "The dragon has a map.",
+              "ru": "У дракона есть карта."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
