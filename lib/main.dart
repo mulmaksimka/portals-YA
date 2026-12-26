@@ -15,6 +15,7 @@ import 'core/storage/profile_migrations.dart';
 import 'core/storage/profile_migration_failure.dart';
 import 'core/storage/profile_store.dart';
 import 'features/statistics/learning_activity_history.dart';
+import 'features/statistics/learning_attempt_history.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +71,9 @@ Future<void> _startWithMigrationChecks() async {
     overrides: <Override>[
       activityHistoryProvider.overrideWithValue(
         HiveLearningActivityHistory(Hive.box(ProfileKeys.profileBoxName)),
+      ),
+      learningAttemptHistoryProvider.overrideWithValue(
+        HiveLearningAttemptHistory(Hive.box(ProfileKeys.profileBoxName)),
       ),
       learningActivityRepositoryProvider.overrideWith(
         (ref) {

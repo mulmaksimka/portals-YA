@@ -13,6 +13,7 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/words_village.dart';
+import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'training_data.dart';
 import 'session_outcome.dart';
@@ -195,6 +196,13 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       options: round.options,
       correctIndex: round.correctIndex,
       selectedIndex: index,
+    );
+    ref.recordAttempt(
+      exerciseId: round.word.en,
+      prompt: round.word.en,
+      answer: round.options[index],
+      expectedAnswers: <String>[round.options[round.correctIndex]],
+      isCorrect: isCorrect,
     );
 
     if (isCorrect) {

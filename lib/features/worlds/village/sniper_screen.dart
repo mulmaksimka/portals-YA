@@ -9,6 +9,7 @@ import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
@@ -115,6 +116,13 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
       options: round.options,
       correctIndex: round.correctIndex,
       selectedIndex: index,
+    );
+    ref.recordAttempt(
+      exerciseId: round.word.en,
+      prompt: round.word.en,
+      answer: round.options[index],
+      expectedAnswers: <String>[round.options[round.correctIndex]],
+      isCorrect: isCorrect,
     );
 
     _logs.add(RoundLog(

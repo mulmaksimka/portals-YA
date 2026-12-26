@@ -12,6 +12,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/loot_items.dart';
+import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
 import '../village/session_result_screen.dart';
 import '../village/training_data.dart';
@@ -79,6 +80,13 @@ class _BossScreenState extends ConsumerState<BossScreen> {
       options: round.options,
       correctIndex: round.correctIndex,
       selectedIndex: index,
+    );
+    ref.recordAttempt(
+      exerciseId: round.word.en,
+      prompt: round.word.en,
+      answer: round.options[index],
+      expectedAnswers: <String>[round.options[round.correctIndex]],
+      isCorrect: isCorrect,
     );
 
     _logs.add(RoundLog(

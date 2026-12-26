@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/loot_items.dart';
 import '../../../data/words_village.dart';
+import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
@@ -174,6 +175,13 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
       options: round.options,
       correctIndex: round.correctIndex,
       selectedIndex: index,
+    );
+    ref.recordAttempt(
+      exerciseId: round.word.en,
+      prompt: round.word.en,
+      answer: round.options[index],
+      expectedAnswers: <String>[round.options[round.correctIndex]],
+      isCorrect: isCorrect,
     );
 
     _logs.add(RoundLog(

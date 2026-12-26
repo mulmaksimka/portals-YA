@@ -131,6 +131,14 @@ abstract final class ProfileKeys {
   /// пустая история (легитимное начальное состояние). Формат и лимиты —
   /// docs/storage/STORAGE_SCHEMA.md (раздел 3 и дополнение шага 83).
   static const String learningActivityHistory = 'learningActivityHistory';
+
+  /// История попыток упражнений (AUD-INTG-001, INC-051): List<Map> с
+  /// записями отдельных ответов на упражнения (exerciseId, prompt,
+  /// answer, expectedAnswers, isCorrect, attemptedAt — мс). Новый ключ —
+  /// расширение схемы профиля: не мигрируется, не читается снимком;
+  /// отсутствие ключа = пустая история (легитимное начальное состояние).
+  /// Формат и лимиты — docs/storage/STORAGE_SCHEMA.md (дополнение шага 84).
+  static const String learningAttemptHistory = 'learningAttemptHistory';
 }
 
 /// Ошибка операции с профилем.

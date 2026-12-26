@@ -11,6 +11,7 @@ import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
 import '../../data/words_village.dart';
+import '../statistics/learning_attempt_history.dart';
 import '../worlds/village/session_outcome.dart';
 import '../worlds/village/session_result_screen.dart';
 import '../worlds/village/training_data.dart';
@@ -83,6 +84,13 @@ class _RepeatGameScreenState extends ConsumerState<RepeatGameScreen> {
       options: round.options,
       correctIndex: round.correctIndex,
       selectedIndex: index,
+    );
+    ref.recordAttempt(
+      exerciseId: round.word.en,
+      prompt: round.word.en,
+      answer: round.options[index],
+      expectedAnswers: <String>[round.options[round.correctIndex]],
+      isCorrect: isCorrect,
     );
 
     _logs.add(RoundLog(
