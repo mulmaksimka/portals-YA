@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app.dart';
+import 'core/diagnostics/diagnostic_log.dart';
+import 'core/diagnostics/error_surface.dart';
 import 'core/statistics/statistics_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/notifications/reminder_service.dart';
@@ -23,6 +25,14 @@ Future<void> main() async {
   // Локальное хранилище прогресса.
   await Hive.initFlutter();
   await Hive.openBox(ProfileKeys.profileBoxName);
+
+  // INC-058 «Чёрный ящик»: перехват ошибок устанавливается до runApp —
+  // исключения построения виджетов в release-сборке показываются читаемой
+  // поверхностью ошибки (вместо серого ErrorWidget), текст записывается
+  // в журнал «Настройки → Диагностика» (ключ diagnosticsLastError).
+  installErrorSurface(
+    HiveDiagnosticLog(Hive.box(ProfileKeys.profileBoxName)),
+  );
 
   await _startWithMigrationChecks();
 }
@@ -74,6 +84,10 @@ Future<void> _startWithMigrationChecks() async {
       ),
       learningAttemptHistoryProvider.overrideWithValue(
         HiveLearningAttemptHistory(Hive.box(ProfileKeys.profileBoxName)),
+      ),
+
+      diagnosticLogProvider.overrideWithValue(
+        HiveDiagnosticLog(Hive.box(ProfileKeys.profileBoxName)),
       ),
       learningActivityRepositoryProvider.overrideWith(
         (ref) {
