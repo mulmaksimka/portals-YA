@@ -1410,9 +1410,19 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.pump();
 
       final SprintWord word = shownTrainingWord()!;
+      // Чипы спринта - приватный _AnswerChip: неверный вариант ищем по
+      // тексту из пула уровня (варианты берутся из того же пула).
+      String wrongRu = '';
+      for (final SprintWord w in villageLevels[0].allWords) {
+        if (w.ru != word.ru && find.text(w.ru).evaluate().isNotEmpty) {
+          wrongRu = w.ru;
+          break;
+        }
+      }
+      expect(wrongRu, isNotEmpty);
       // Неверный выбор: чип помечен ошибкой, карточка показывает,
       // какой вариант был правильным.
-      await tester.tap(find.text(wrongOption(tester, word.ru)));
+      await tester.tap(find.text(wrongRu));
       await tester.pump();
       expect(find.text('Правильный ответ: ${word.ru}'), findsOneWidget);
 
