@@ -1523,6 +1523,11 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.tap(find.text('Дальше'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
+      // Мягкий переход SoftRoute длится 320 мс: старый «Вспомни слово»
+      // ещё может висеть в дереве — ждём его удаления, иначе текст
+      // найдётся дважды (шапка recall и шапка результата).
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
 
       expect(find.text('Вспомни слово'), findsOneWidget);
       expect(fake.coins, greaterThan(0));
