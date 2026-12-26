@@ -5,6 +5,7 @@ import '../../core/speech/speech_service.dart';
 import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/soft_route.dart';
+import '../../data/content/village_content_provider.dart';
 import '../../data/words_village.dart';
 import '../worlds/world_info.dart';
 import 'repeat_game_screen.dart';
@@ -20,17 +21,10 @@ class DictionaryScreen extends ConsumerStatefulWidget {
 }
 
 class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
-  late final List<SprintWord> _words;
   int _section = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    _words = villageDictionaryWords;
-  }
-
-  SprintWord? _byEn(String en) {
-    for (final SprintWord w in _words) {
+  SprintWord? _byEn(List<SprintWord> words, String en) {
+    for (final SprintWord w in words) {
       if (w.en == en) return w;
     }
     return null;
@@ -100,12 +94,17 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
   }
 
   /// Все темы с их словами — для раздела «Темы».
-  Map<String, List<SprintWord>> _byTopic() {
+  /// Этап 2 A3-07: темы и слова приходят из контента провайдера.
+  Map<String, List<SprintWord>> _byTopic(
+    List<SprintWord> words,
+    Map<String, String> topics,
+    List<String> topicsOrder,
+  ) {
     final Map<String, List<SprintWord>> groups = <String, List<SprintWord>>{
-      for (final String topic in wordTopicsOrder) topic: <SprintWord>[],
+      for (final String topic in topicsOrder) topic: <SprintWord>[],
     };
-    for (final SprintWord w in _words) {
-      groups.putIfAbsent(wordTopics[w.en] ?? 'Прочее', () => <SprintWord>[])
+    for (final SprintWord w in words) {
+      groups.putIfAbsent(topics[w.en] ?? 'Прочее', () => <SprintWord>[])
           .add(w);
     }
     return groups;
@@ -125,17 +124,30 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        appBar: AppBar(title: Text('Словарь'), centerTitle: true),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     final ProfileStore store = ref.watch(profileStoreProvider);
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Map<String, List<SprintWord>> groups = _byTopic();
+    final List<SprintWord> all = <SprintWord>[
+      for (final VillageLevelWords level in content.levels) ...level.allWords,
+    ];
+    final Map<String, List<SprintWord>> groups =
+        _byTopic(all, content.topics, content.topicsOrder);
 
     final List<SprintWord> favorites = <SprintWord>[
       for (final String en in store.favorites)
-        if (_byEn(en) != null) _byEn(en)!,
+        if (_byEn(all, en) != null) _byEn(all, en)!,
     ];
     final List<SprintWord> repeats = <SprintWord>[
       for (final String en in store.repeats)
-        if (_byEn(en) != null) _byEn(en)!,
+        if (_byEn(all, en) != null) _byEn(all, en)!,
     ];
 
     return Scaffold(
@@ -175,7 +187,7 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          for (final String topic in wordTopicsOrder) ...[
+          for (final String topic in content.topicsOrder) ...[
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 4),
               child: Row(

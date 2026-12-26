@@ -10,6 +10,8 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../../data/content/village_content_provider.dart';
+import '../../../data/words_village.dart';
 import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
@@ -40,7 +42,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
   static const int _maxRounds = 8;
 
   late final Random _rnd;
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   int _roundIndex = 0;
   int _correct = 0;
@@ -53,8 +55,14 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
+  }
+
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
     final ProfileStore store = ref.read(profileStoreProvider);
-    final List<SprintWord> pool = _scoutPool(store);
+    final List<SprintWord> pool = _scoutPool(store, content);
     final List<String> due = store.scoutDueWords(
       pool: <String>[for (final SprintWord w in pool) w.en],
       limit: _maxRounds,
@@ -69,14 +77,14 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
 
   /// Пул разведки: слова уровней, до которых игрок уже дошёл —
   /// первый уровень всегда, дальше по мере пройденных сессий.
-  List<SprintWord> _scoutPool(ProfileStore store) {
+  List<SprintWord> _scoutPool(ProfileStore store, VillageContent content) {
     final List<SprintWord> pool = <SprintWord>[];
-    pool.addAll(villageLevels[0].allWords);
-    if (store.sessionsDoneFor(1) >= 1) {
-      pool.addAll(villageLevels[1].allWords);
+    pool.addAll(content.levels[0].allWords);
+    if (content.levels.length > 1 && store.sessionsDoneFor(1) >= 1) {
+      pool.addAll(content.levels[1].allWords);
     }
-    if (store.sessionsDoneFor(2) >= 1) {
-      pool.addAll(villageLevels[2].allWords);
+    if (content.levels.length > 2 && store.sessionsDoneFor(2) >= 1) {
+      pool.addAll(content.levels[2].allWords);
     }
     return pool;
   }
@@ -87,13 +95,13 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  bool get _isFinished => _roundIndex >= (_rounds?.length ?? 0);
 
   // ---------- Игровая логика ----------
 
   Future<void> _onSelect(int index) async {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -223,8 +231,21 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    final List<TrainingRound>? prepared = _rounds;
+    // Контент ещё грузится: индикатор без слов.
+    if (prepared == null) {
+      return const Scaffold(
+        appBar: AppBar(title: Text('Разведка'), centerTitle: true),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     // Пустой список раундов — нечего повторять: экран отдыха.
-    if (_rounds.isEmpty) {
+    if (prepared.isEmpty) {
       final TextTheme textTheme = Theme.of(context).textTheme;
       return Scaffold(
         appBar: AppBar(
@@ -271,7 +292,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = prepared[_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     if (_isFinished) {
@@ -298,7 +319,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
                         color: AppTheme.portalTeal, size: 20),
                     const SizedBox(width: 6),
                     Text(
-                      'Слово ${_roundIndex + 1} из ${_rounds.length}',
+                      'Слово ${_roundIndex + 1} из ${prepared.length}',
                       style: textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
