@@ -294,6 +294,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               subtitle: Text(_diagnosticsSubtitle()),
               onTap: () => _showDiagnostics(context),
             ),
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: const Text('Лицензии открытого ПО'),
+              subtitle: const Text('Пакеты, шрифты и ассеты проекта'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const LicensePage(
+                      applicationName: 'Portals',
+                      applicationVersion: appVersion,
+                    ),
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
