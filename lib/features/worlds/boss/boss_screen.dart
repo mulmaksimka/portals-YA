@@ -12,6 +12,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/loot_items.dart';
+import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
 import '../village/session_result_screen.dart';
@@ -60,7 +61,14 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   void initState() {
     super.initState();
     _rnd = widget.random ?? Random();
-    _rounds = buildMixedRounds(count: _fight.totalShields, optionCount: 4, random: _rnd);
+    _rounds = buildMixedRounds(
+      pool: <SprintWord>[
+        for (final VillageLevelWords data in villageLevels) ...data.allWords,
+      ],
+      count: _fight.totalShields,
+      optionCount: 4,
+      random: _rnd,
+    );
   }
 
   @override

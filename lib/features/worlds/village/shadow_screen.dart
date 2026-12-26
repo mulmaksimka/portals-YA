@@ -10,6 +10,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -70,7 +71,7 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
   void initState() {
     super.initState();
     _rounds = buildTrainingRounds(
-      level: widget.level,
+      pool: villageLevels[widget.level - 1].allWords,
       count: _totalQuestions,
       optionCount: 4,
       random: widget.random,

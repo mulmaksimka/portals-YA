@@ -67,23 +67,24 @@ class TrainingRound {
   final int correctIndex;
 }
 
-/// Общая сборка тренировочных раундов: случайные слова уровня,
-/// варианты — переводы из того же пула. Все слова считаются
-/// повторениями — тренировки закрепляют пройденное.
+/// Общая сборка тренировочных раундов: случайные слова из
+/// переданного пула, варианты — переводы из того же пула. Все слова
+/// считаются повторениями — тренировки закрепляют пройденное.
+///
+/// Этап 2 A3-07: сборщик — чистая функция от пула; литералы Деревни
+/// читает вызывающий код (в перспективе — провайдер контента).
 List<TrainingRound> buildTrainingRounds({
-  required int level,
+  required List<SprintWord> pool,
   required int count,
   required int optionCount,
   Random? random,
 }) {
   final Random rnd = random ?? Random();
-  final VillageLevelWords data = villageLevels[level - 1];
-  final List<SprintWord> pool = List<SprintWord>.of(data.allWords)
-    ..shuffle(rnd);
+  final List<SprintWord> words = List<SprintWord>.of(pool)..shuffle(rnd);
 
   final List<TrainingRound> rounds = <TrainingRound>[];
   for (int i = 0; i < count; i++) {
-    final SprintWord word = pool[i % pool.length];
+    final SprintWord word = words[i % words.length];
     final List<String> options = _buildOptions(
       correct: word.ru,
       pool: pool,
@@ -130,21 +131,21 @@ List<TrainingRound> buildScoutRounds({
   return rounds;
 }
 
-/// Раунды босс-файта: слова сразу из всех уровней Деревни —
-/// босс не даёт поблажек по уровню.
+/// Раунды босс-файта: слова из переданного общего пула Деревни —
+/// босс не даёт поблажек по уровню. Этап 2 A3-07: пул собирает
+/// вызывающий код (провайдер контента), сборщик от литералов свободен.
 List<TrainingRound> buildMixedRounds({
+  required List<SprintWord> pool,
   required int count,
   required int optionCount,
   Random? random,
 }) {
   final Random rnd = random ?? Random();
-  final List<SprintWord> pool = <SprintWord>[
-    for (final VillageLevelWords data in villageLevels) ...data.allWords,
-  ]..shuffle(rnd);
+  final List<SprintWord> words = List<SprintWord>.of(pool)..shuffle(rnd);
 
   final List<TrainingRound> rounds = <TrainingRound>[];
   for (int i = 0; i < count; i++) {
-    final SprintWord word = pool[i % pool.length];
+    final SprintWord word = words[i % words.length];
     final List<String> options = _buildOptions(
       correct: word.ru,
       pool: pool,

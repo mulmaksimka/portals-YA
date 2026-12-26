@@ -16,7 +16,7 @@ void main() {
   group('buildTrainingRounds', () {
     test('собирает стандартные раунды: без дубликатов, верный ответ внутри', () {
       final List<TrainingRound> rounds = buildTrainingRounds(
-        level: 1,
+        pool: villageLevels[0].allWords,
         count: 5,
         optionCount: 4,
         random: Random(7),
@@ -34,7 +34,7 @@ void main() {
     test('FIX-B01/REVIEW-005: optionCount больше пула не приводит к зависанию', () {
       // Пул уровня — 15 уникальных переводов; optionCount=100 заведомо больше.
       final List<TrainingRound> rounds = buildTrainingRounds(
-        level: 1,
+        pool: villageLevels[0].allWords,
         count: 3,
         optionCount: 100,
         random: Random(7),
@@ -50,7 +50,7 @@ void main() {
 
     test('FIX-B01: optionCount <= 1 — только правильный вариант, без RangeError', () {
       final List<TrainingRound> rounds = buildTrainingRounds(
-        level: 1,
+        pool: villageLevels[0].allWords,
         count: 1,
         optionCount: 0,
         random: Random(2),
@@ -63,7 +63,7 @@ void main() {
 
     test('optionCount = 1: единственный вариант — правильный', () {
       final List<TrainingRound> rounds = buildTrainingRounds(
-        level: 1,
+        pool: villageLevels[0].allWords,
         count: 2,
         optionCount: 1,
         random: Random(3),
@@ -127,6 +127,9 @@ void main() {
     test('FIX-B01/REVIEW-005: optionCount больше всех уровней не приводит к зависанию', () {
       // Весь словарь Деревни — 45 уникальных переводов; optionCount=100 больше.
       final List<TrainingRound> rounds = buildMixedRounds(
+        pool: <SprintWord>[
+          for (final VillageLevelWords data in villageLevels) ...data.allWords,
+        ],
         count: 2,
         optionCount: 100,
         random: Random(11),

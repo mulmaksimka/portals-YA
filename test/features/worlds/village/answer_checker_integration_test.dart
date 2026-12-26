@@ -44,7 +44,7 @@ void main() {
     test('эквивалентна correctIndex на buildTrainingRounds', () {
       checkEquivalence(
         buildTrainingRounds(
-          level: 1,
+          pool: villageLevels[0].allWords,
           count: 12,
           optionCount: 4,
           random: Random(7),
@@ -52,7 +52,7 @@ void main() {
       );
       checkEquivalence(
         buildTrainingRounds(
-          level: 3,
+          pool: villageLevels[2].allWords,
           count: 12,
           optionCount: 4,
           random: Random(11),
@@ -62,7 +62,14 @@ void main() {
 
     test('эквивалентна correctIndex на buildMixedRounds', () {
       checkEquivalence(
-        buildMixedRounds(count: 12, optionCount: 4, random: Random(13)),
+        buildMixedRounds(
+          pool: <SprintWord>[
+            for (final VillageLevelWords level in villageLevels) ...level.allWords,
+          ],
+          count: 12,
+          optionCount: 4,
+          random: Random(13),
+        ),
       );
     });
 

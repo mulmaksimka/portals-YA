@@ -108,7 +108,7 @@ class _RaidScreenState extends ConsumerState<RaidScreen> {
     super.initState();
     _rnd = widget.random ?? Random();
     _rounds = buildTrainingRounds(
-      level: widget.level,
+      pool: villageLevels[widget.level - 1].allWords,
       count: _totalRooms,
       optionCount: 4,
       random: _rnd,
