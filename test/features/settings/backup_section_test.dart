@@ -98,7 +98,8 @@ class FakeBackupFileAdapter implements BackupFileAdapter {
 
 void main() {
   /// Собирает секцию с подменёнными провайдерами. Хранилище —
-  /// MemoryBackupStore с типовым профилем (схема 3, монеты 100, опыт 50).
+  /// MemoryBackupStore с типовым профилем (актуальная схема профиля,
+  /// монеты 100, опыт 50).
   /// Возвращает (адаптер, хранилище): все проверки идут по двойникам.
   Future<(FakeBackupFileAdapter, MemoryBackupStore)> pumpSection(
     WidgetTester tester, {
@@ -169,7 +170,10 @@ void main() {
       expect(fake.saveCalls, 1);
       final String content = fake.savedContent!;
       expect(content, contains('"format":"portals-backup"'));
-      expect(content, contains('"schemaVersion":3'));
+      expect(
+        content,
+        contains('"schemaVersion":${AppVersion.profileSchemaVersion}'),
+      );
       // profileId сгенерирован и записан в хранилище при первом экспорте.
       final String profileId = store.value(ProfileKeys.profileId) as String;
       expect(profileId.length, 32);
@@ -226,7 +230,7 @@ void main() {
     'BKP-014: восстановление — предпросмотр, подтверждение, замена профиля',
     (WidgetTester tester) async {
       final (String copy, MemoryBackupStore source) =
-          await makeCopy(schemaVersion: 3);
+          await makeCopy(schemaVersion: AppVersion.profileSchemaVersion);
       final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: copy),
@@ -263,7 +267,7 @@ void main() {
   testWidgets(
     'BKP-015: отмена в диалоге подтверждения — профиль не изменён',
     (WidgetTester tester) async {
-      final (String copy, _) = await makeCopy(schemaVersion: 3);
+      final (String copy, _) = await makeCopy(schemaVersion: AppVersion.profileSchemaVersion);
       final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: copy),
