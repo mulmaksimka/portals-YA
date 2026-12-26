@@ -10,7 +10,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -49,7 +49,7 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
   static const int _totalQuestions = 12;
   static const int _maxDistance = 10;
 
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   /// «Дыхание» тени: медленное повторяющееся покачивание.
   late final AnimationController _breathe;
@@ -70,12 +70,6 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
   @override
   void initState() {
     super.initState();
-    _rounds = buildTrainingRounds(
-      pool: villageLevels[widget.level - 1].allWords,
-      count: _totalQuestions,
-      optionCount: 4,
-      random: widget.random,
-    );
     _breathe = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -89,7 +83,19 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
+    _rounds = buildTrainingRounds(
+      pool: content.levels[widget.level - 1].allWords,
+      count: _totalQuestions,
+      optionCount: 4,
+      random: widget.random,
+    );
+  }
+
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   /// Выключает хоррор-механику: настройка сохраняется и мы возвращаемся
   /// на карту уровня — там карточка станет запертой.
@@ -111,7 +117,7 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
 
   void _onSelect(int index) {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -251,13 +257,24 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -311,7 +328,7 @@ class _ShadowScreenState extends ConsumerState<ShadowScreen>
                             ?.copyWith(color: Colors.white70),
                       ),
                       Text(
-                        'Вопрос ${_roundIndex + 1} из ${_rounds.length}',
+                        'Вопрос ${_roundIndex + 1} из ${_rounds!.length}',
                         style: textTheme.bodySmall,
                       ),
                     ],

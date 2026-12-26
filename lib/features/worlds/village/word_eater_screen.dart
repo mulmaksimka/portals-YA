@@ -10,7 +10,7 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -50,7 +50,7 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
   /// На выбор перевода — 8 секунд.
   static const int _roundMs = 8000;
 
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   int _roundIndex = 0;
   int _score = 0;
@@ -69,12 +69,6 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
   @override
   void initState() {
     super.initState();
-    _rounds = buildTrainingRounds(
-      pool: villageLevels[widget.level - 1].allWords,
-      count: _totalRounds,
-      optionCount: 6,
-      random: widget.random,
-    );
   }
 
   @override
@@ -83,13 +77,25 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
+    _rounds = buildTrainingRounds(
+      pool: content.levels[widget.level - 1].allWords,
+      count: _totalRounds,
+      optionCount: 6,
+      random: widget.random,
+    );
+  }
+
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   // ---------- Игровая логика ----------
 
   void _onSelect(int index) {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final bool isCorrect = isTrainingChoiceCorrect(
       options: round.options,
       correctIndex: round.correctIndex,
@@ -138,7 +144,7 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
 
   void _onTimeUp() {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     _combo = 0;
     _lives -= 1;
     if (_lives <= 0) {
@@ -251,13 +257,24 @@ class _WordEaterScreenState extends ConsumerState<WordEaterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
     // Словоед растёт с каждым «хрумом».
     final double growth = 1 + 0.07 * _correctCount;

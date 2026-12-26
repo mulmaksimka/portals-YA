@@ -9,7 +9,7 @@ import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../world_info.dart';
 import 'session_outcome.dart';
@@ -48,7 +48,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
   /// Мишень висит на дорожке 6 секунд, потом «уходит» — промах.
   static const int _roundMs = 6000;
 
-  late final List<TrainingRound> _rounds;
+  List<TrainingRound>? _rounds;
 
   /// Качание мишеней: одна бесконечная анимация на весь экран.
   late final AnimationController _sway;
@@ -69,12 +69,6 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
   @override
   void initState() {
     super.initState();
-    _rounds = buildTrainingRounds(
-      pool: villageLevels[widget.level - 1].allWords,
-      count: 10,
-      optionCount: 3,
-      random: widget.random,
-    );
     _sway = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -90,7 +84,19 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     super.dispose();
   }
 
-  bool get _isFinished => _roundIndex >= _rounds.length;
+  /// Инициализация раундов при первом доступном контенте Деревни.
+  /// Этап 2 A3-07: слова приходят из villageContentProvider, а не из
+  /// Dart-литералов; до загрузки экран показывает индикатор.
+  void _initRounds(VillageContent content) {
+    _rounds = buildTrainingRounds(
+      pool: content.levels[widget.level - 1].allWords,
+      count: 10,
+      optionCount: 3,
+      random: widget.random,
+    );
+  }
+
+  bool get _isFinished => _roundIndex >= _rounds!.length;
 
   void _startRound() {
     if (_isFinished) return;
@@ -106,7 +112,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
 
   void _onTap(int index) {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
 
     _roundTimer?.cancel();
     _clock.stop();
@@ -159,7 +165,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
 
   void _onTimeUp() {
     if (_answered || _isFinished) return;
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     _roundTimer?.cancel();
     _clock.stop();
     _combo = 0;
@@ -244,7 +250,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
             score: _score,
             previousBest: previousBest,
             correctCount: _correctCount,
-            totalCount: _rounds.length,
+            totalCount: _rounds!.length,
             bestCombo: _bestCombo,
             coins: earnedCoins,
             xp: earnedXp,
@@ -270,13 +276,24 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
 
   @override
   Widget build(BuildContext context) {
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    if (content != null && _rounds == null) {
+      _initRounds(content);
+    }
+    if (_rounds == null) {
+      // Контент ещё грузится: индикатор без слов.
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_isFinished) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    final TrainingRound round = _rounds[_roundIndex];
+    final TrainingRound round = _rounds![_roundIndex];
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     // Мишени несутся по дорожкам в противофазе: каждая уходит
@@ -308,7 +325,7 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
                   ),
                   const Spacer(),
                   Text(
-                    'Раунд ${_roundIndex + 1} из ${_rounds.length}',
+                    'Раунд ${_roundIndex + 1} из ${_rounds!.length}',
                     style: textTheme.bodySmall,
                   ),
                 ],
