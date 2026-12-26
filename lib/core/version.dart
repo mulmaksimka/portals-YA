@@ -9,8 +9,8 @@ class AppVersion {
   static const String appName = 'Portals ENG.';
   static const int major = 0;
   static const int minor = 19;
-  static const int patch = 59;
-  static const int buildNumber = 92;
+  static const int patch = 60;
+  static const int buildNumber = 93;
   static const String version = '0.19.59';
   static const String fullVersion = '0.19.59+92';
   static const String displayVersion = 'v0.19.59';

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
-import '../../../data/dialogs_village.dart';
+import '../../../data/content/village_content_provider.dart';
 import '../../statistics/error_review_screen.dart';
 import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
@@ -68,14 +68,15 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
     }
   }
 
-  VillageDialogQuest _dialogQuest(int level) =>
-      villageDialogs.firstWhere((VillageDialogQuest q) => q.level == level);
-
   Future<void> _openDialog() async {
+    // Контент теперь асинхронный (этап 2 A3-07): читаем перед навигацией.
+    final VillageContent content = await ref.read(villageContentProvider.future);
+    if (!context.mounted) return;
+    final VillageDialogQuest quest = content.quests
+        .firstWhere((VillageDialogQuest q) => q.level == _level);
     await Navigator.of(context).push(
       SoftRoute<void>(
-        builder: (BuildContext context) =>
-            DialogQuestScreen(quest: _dialogQuest(_level)),
+        builder: (BuildContext context) => DialogQuestScreen(quest: quest),
       ),
     );
     // Прогресс мог измениться — обновляем карту уровня.
@@ -156,6 +157,19 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
 
     final int errorCount =
         ref.watch(errorReviewItemsProvider).valueOrNull?.length ?? 0;
+
+    // Контент Деревни теперь асинхронный (этап 2 A3-07): карточка диалога
+    // берёт сцену и награду из провайдера; до загрузки — без сцены.
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    VillageDialogQuest? dialogQuest;
+    for (final VillageDialogQuest q
+        in content?.quests ?? const <VillageDialogQuest>[]) {
+      if (q.level == _level) {
+        dialogQuest = q;
+        break;
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -263,11 +277,13 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                         : (sessionsDone >= 1
                             ? Icons.record_voice_over
                             : Icons.lock_outline),
-                    title: 'Диалог: ${_dialogQuest(_level).scene}',
+                    title: dialogQuest == null
+                        ? 'Диалог'
+                        : 'Диалог: ${dialogQuest.scene}',
                     subtitle: sessionsDone >= 1
                         ? (store.isDialogDone(_level)
                             ? 'Повторить разговор (без награды)'
-                            : 'Выбери верные реплики · +${_dialogQuest(_level).coins} монет')
+                            : 'Выбери верные реплики · +${dialogQuest?.coins ?? 0} монет')
                         : 'Откроется после первой сессии',
                     done: store.isDialogDone(_level),
                     locked: sessionsDone < 1,

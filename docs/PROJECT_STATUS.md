@@ -1,3 +1,19 @@
+## Обновление 26.12.2026 (A3-07 этап 2, пакет 1 — v0.19.60+93)
+
+- A3-07 этап 2 начат: контент Деревни читается через async-провайдер
+  villageContentProvider (FutureProvider<VillageContent>, lib/data/content/
+  village_content_provider.dart). Пакет 1 (совет Clipia: мини-пакеты вместо
+  разового переключения 10 экранов): world_map_screen — пул разведки строится
+  из content.levels (до загрузки пул пуст, счётчик 0); village_level_screen —
+  диалоговый квест читается из content.quests перед навигацией
+  (await ref.read(...future), guard context.mounted). Провайдер кэширует
+  контент на время жизни контейнера; горячая перезагрузка после правки JSON —
+  ref.invalidate(villageContentProvider) (см. CONTENT_GUIDE.md).
+- Dart-литералы (words_village.dart, dialogs_village.dart) остаются источником
+  данных для остальных 8 экранов и эталоном паритет-теста до конца этапа 2.
+- Новый тест: test/data/village_content_provider_test.dart (кэш до invalidate;
+  invalidate даёт новый инстанс).
+
 ## Обновление 26.12.2026 (шаги 83–86 автопилота + A3-07 этап 1 — v0.19.58+91)
 
 - Шаги 83–86 (автопилот, первая линия): AUD-INTG-002 закрыт (HiveLearningActivityHistory,
@@ -259,7 +275,7 @@
 | A3-04 | Миграция старых данных | подтверждено | migrateProfileBox (kProfileSchemaVersion=2) + тест миграции |
 | A3-05 | Тесты повреждённого профиля | не проверено | отдельный тест повреждённого профиля не найден |
 | A3-06 | Идентификаторы слов | обнаружена проблема | слова идентифицируются английским написанием (SprintWord.en) — ТЗ запрещает это как единственный идентификатор; переход на WordSense (schemaVersion 2) — работа этапа 4 |
-| A3-07 | Некорректный JSON | обнаружена проблема | учебный контент в Dart (words_village, dialogs_village), assets/data отсутствует, ContentValidator не реализован — задача этапа 4 |
+| A3-07 | Некорректный JSON | частично | этап 1 закрыт: контент в assets/data + ContentValidator + паритет-тест; этап 2 в работе: экраны переключаются на villageContentProvider (пакет 1: world_map, village_level) — Dart-литералы останутся эталоном паритета до конца этапа |
 | A3-08 | Сортировка просроченных повторений | подтверждено | scoutDueWords сортирует просроченные первыми; тесты разведки покрывают |
 | A3-09 | Календарные границы | не проверено | отдельные тесты границ дня не выделены |
 | A3-10 | Офлайн-кэш словаря | подтверждено | DictionaryService._cache (Map) |

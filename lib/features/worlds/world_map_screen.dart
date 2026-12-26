@@ -8,7 +8,7 @@ import '../../core/ui/soft_route.dart';
 import 'scout/scout_screen.dart';
 import 'village/village_level_screen.dart';
 import 'boss/boss_screen.dart';
-import '../../data/words_village.dart';
+import '../../data/content/village_content_provider.dart';
 import 'world_info.dart';
 
 /// Главный экран — карта порталов.
@@ -95,10 +95,16 @@ class _ScoutCardState extends ConsumerState<_ScoutCard> {
   Widget build(BuildContext context) {
     final ProfileStore store = ref.watch(profileStoreProvider);
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final List<String> pool = <String>[
-      for (final VillageLevelWords data in villageLevels)
-        ...data.allWords.map((SprintWord w) => w.en),
-    ];
+    // Контент приходит асинхронно (этап 2 A3-07): до загрузки пул пуст,
+    // счётчик показывает 0 — ассеты грузятся мгновенно, дерганья нет.
+    final VillageContent? content =
+        ref.watch(villageContentProvider).valueOrNull;
+    final List<String> pool = content == null
+        ? const <String>[]
+        : <String>[
+            for (final data in content.levels)
+              ...data.allWords.map((w) => w.en),
+          ];
     // Карточка показывает общий счётчик: не ждёт ли что-то из пула.
     final int due = store.scoutDueWords(pool: pool).length;
 
