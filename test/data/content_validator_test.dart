@@ -122,7 +122,7 @@ void main() {
     final words =
         ((((bad['levels'] as List).first as Map)['sessions'] as List).first
                 as List)
-            .first as Map;
+            .last as Map;
     words.remove('rare');
     expect(validateVillageWordsJson(bad), isNotEmpty);
   });
