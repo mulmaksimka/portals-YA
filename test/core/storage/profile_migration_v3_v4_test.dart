@@ -1,51 +1,85 @@
 // Тесты миграции v3 → v4 (A3-06 этап 2): словарные ключи переезжают
 // с написаний en на детерминированные wordId '<уровень>:<en>'.
 // Контракт: архив исходников, возобновляемость, повреждение без записи.
+// Реальный Hive box на диске (прецедент M41-H тестов), а не подстановка.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/storage/profile_migration_failure.dart';
 import 'package:portals/core/storage/profile_migrations.dart';
 import 'package:portals/data/content/word_id.dart';
 
-void main() {
-  final Map<String, dynamic> v3Profile = <String, dynamic>{
-    'schemaVersion': 3,
-    ProfileKeys.favorites: <String>['cat', 'house'],
-    ProfileKeys.repeats: <String>['dog'],
-    ProfileKeys.scout: <String, Map<String, num>>{
-      'cat': <String, num>{'n': 2, 'ef': 2.6, 'iv': 3, 'due': 100},
-    },
-    ProfileKeys.reviewCards: <String, Map<String, Object?>>{
-      'cat': <String, Object?>{
-        'wordId': 'cat',
-        'repetitions': 1,
-        'intervalDays': 3,
-        'easeFactor': 2.6,
-        'due': 100,
-        'lastReviewed': 97,
-      },
-    },
-    ProfileKeys.reviewQueue: <String>['cat', 'dog'],
-  };
+Map<String, Object?> _snapshotOf(Box box) => <String, Object?>{
+      for (final dynamic key in box.keys) key as String: box.get(key),
+    };
 
-  test('мигрирует словарные ключи на wordId и сохраняет архивы', () async {
-    final box = _FakeBox(Map<String, dynamic>.from(v3Profile));
+Future<Box> _openProfileBox() => Hive.openBox(ProfileKeys.profileBoxName);
+
+Future<void> _seed(Box box, Map<String, Object?> values) async {
+  for (final MapEntry<String, Object?> entry in values.entries) {
+    await box.put(entry.key, entry.value);
+  }
+}
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('portals_wordid_v3v4');
+    Hive.init(tempDir.path);
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  test('MAGV4-01: мигрирует словарные ключи на wordId и сохраняет архивы',
+      () async {
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{
+      ProfileKeys.schemaVersion: 3,
+      ProfileKeys.favorites: <String>['cat', 'house'],
+      ProfileKeys.repeats: <String>['dog'],
+      ProfileKeys.scout: <String, dynamic>{
+        'cat': <String, dynamic>{'n': 2, 'ef': 2.6, 'iv': 3, 'due': 100},
+      },
+      ProfileKeys.reviewCards: <String, dynamic>{
+        'cat': <String, dynamic>{
+          'wordId': 'cat',
+          'repetitions': 1,
+          'intervalDays': 3,
+          'easeFactor': 2.6,
+          'due': 100,
+          'lastReviewed': 97,
+        },
+      },
+      ProfileKeys.reviewQueue: <String>['cat', 'dog'],
+    });
+
     await migrateProfileBox(box);
 
-    expect(box.get('schemaVersion'), 4);
+    expect(_snapshotOf(box)[ProfileKeys.schemaVersion], kProfileSchemaVersion);
     expect(box.get(ProfileKeys.favorites), <String>['1:cat', '1:house']);
     expect(box.get(ProfileKeys.repeats), <String>['1:dog']);
-    expect(box.get(ProfileKeys.scout), <String, Map<String, num>>{
-      '1:cat': <String, num>{'n': 2, 'ef': 2.6, 'iv': 3, 'due': 100},
-    });
-    final Map<String, Object?> card =
-        box.get(ProfileKeys.reviewCards) as Map<String, Object?>;
+    expect(
+      box.get(ProfileKeys.scout),
+      <String, dynamic>{
+        '1:cat': <String, dynamic>{'n': 2, 'ef': 2.6, 'iv': 3, 'due': 100},
+      },
+    );
+    final Map<String, dynamic> card =
+        (box.get(ProfileKeys.reviewCards) as Map).cast<String, dynamic>();
     expect(card.keys, <String>['1:cat']);
-    expect(card['1:cat']!['wordId'], '1:cat');
-    expect(card['1:cat']!['repetitions'], 1);
+    expect((card['1:cat'] as Map)['wordId'], '1:cat');
+    expect((card['1:cat'] as Map)['repetitions'], 1);
     expect(box.get(ProfileKeys.reviewQueue), <String>['1:cat', '1:dog']);
 
-    // Архивы исходников сохранены как есть.
+    // Архивы исходников сохранены как есть (данные не удаляются молча).
     expect(box.get(kFavoritesV3BackupKey), <String>['cat', 'house']);
     expect(box.get(kRepeatsV3BackupKey), <String>['dog']);
     expect(box.get(kScoutV3BackupKey), isA<Map>());
@@ -53,34 +87,53 @@ void main() {
     expect(box.get(kReviewQueueV3BackupKey), <String>['cat', 'dog']);
   });
 
-  test('идемпотентна: повторный запуск не перезаписывает данные', () async {
-    final box = _FakeBox(Map<String, dynamic>.from(v3Profile));
+  test('MAGV4-02: идемпотентна — повторный запуск не перезаписывает данные',
+      () async {
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{
+      ProfileKeys.schemaVersion: 3,
+      ProfileKeys.favorites: <String>['cat', 'house'],
+      ProfileKeys.repeats: <String>['dog'],
+      ProfileKeys.scout: <String, dynamic>{
+        'cat': <String, dynamic>{'n': 2, 'ef': 2.6, 'iv': 3, 'due': 100},
+      },
+      ProfileKeys.reviewCards: <String, dynamic>{
+        'cat': <String, dynamic>{'wordId': 'cat', 'intervalDays': 3},
+      },
+      ProfileKeys.reviewQueue: <String>['cat', 'dog'],
+    });
+
     await migrateProfileBox(box);
-    final snapshot = Map<String, dynamic>.from(box.data);
+    final Map<String, Object?> afterFirst = _snapshotOf(box);
     await migrateProfileBox(box);
-    expect(box.data, snapshot);
+    expect(_snapshotOf(box), afterFirst);
   });
 
-  test('возобновляемость: архив есть, ключи уже конвертированы — без дублей',
-      () async {
-    final box = _FakeBox(<String, dynamic>{
-      'schemaVersion': 3, // версия не дописана (прерванная миграция)
+  test('MAGV4-03: возобновляемость — архив есть, ключи уже конвертированы; '
+      'повторная конвертация не даёт «1:1:cat»', () async {
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{
+      // Версия не дописана: прерванная миграция после записи значений.
+      ProfileKeys.schemaVersion: 3,
       ProfileKeys.favorites: <String>['1:cat'],
       kFavoritesV3BackupKey: <String>['cat'],
       ProfileKeys.repeats: <String>['1:dog'],
       kRepeatsV3BackupKey: <String>['dog'],
     });
+
     await migrateProfileBox(box);
-    expect(box.get('schemaVersion'), 4);
-    // Конвертация не повторяется: нет '1:1:cat'.
+    expect(_snapshotOf(box)[ProfileKeys.schemaVersion], kProfileSchemaVersion);
     expect(box.get(ProfileKeys.favorites), <String>['1:cat']);
     expect(box.get(kFavoritesV3BackupKey), <String>['cat']);
+    expect(box.get(ProfileKeys.repeats), <String>['1:dog']);
   });
 
-  test('ключи без значений не получают архивов', () async {
-    final box = _FakeBox(<String, dynamic>{'schemaVersion': 3});
+  test('MAGV4-04: ключи без значений не получают архивов', () async {
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{ProfileKeys.schemaVersion: 3});
+
     await migrateProfileBox(box);
-    expect(box.get('schemaVersion'), 4);
+    expect(_snapshotOf(box)[ProfileKeys.schemaVersion], kProfileSchemaVersion);
     expect(box.containsKey(kFavoritesV3BackupKey), isFalse);
     expect(box.containsKey(kRepeatsV3BackupKey), isFalse);
     expect(box.containsKey(kScoutV3BackupKey), isFalse);
@@ -88,65 +141,47 @@ void main() {
     expect(box.containsKey(kReviewQueueV3BackupKey), isFalse);
   });
 
-  test('повреждённое значение: corruptedWordKeys, версия не дописана',
+  test('MAGV4-05: повреждённое значение — corruptedWordKeys, данные целы',
       () async {
-    final box = _FakeBox(<String, dynamic>{
-      'schemaVersion': 3,
-      ProfileKeys.favorites: <String>[42],
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{
+      ProfileKeys.schemaVersion: 3,
+      ProfileKeys.favorites: <dynamic>[42],
     });
-    await expectLater(
-      migrateProfileBox(box),
-      throwsA(isA<ProfileMigrationFailure>().having(
-        (ProfileMigrationFailure e) => e.type,
-        'type',
-        ProfileMigrationFailureType.corruptedWordKeys,
-      )),
-    );
-    // Данные не перезаписаны, версия схемы не дописана.
-    expect(box.get('schemaVersion'), 3);
-    expect(box.get(ProfileKeys.favorites), <String>[42]);
-    expect(box.containsKey(kFavoritesV3BackupKey), isFalse);
+    final Map<String, Object?> before = _snapshotOf(box);
+
+    try {
+      await migrateProfileBox(box);
+      fail('ожидался ProfileMigrationFailure, а миграция прошла успешно');
+    } on ProfileMigrationFailure catch (error) {
+      expect(error.type, ProfileMigrationFailureType.corruptedWordKeys);
+    }
+    // Данные не перезаписаны, архив не создан, версия схемы не дописана.
+    expect(_snapshotOf(box), before);
   });
 
-  test('пустая строка в списке — corruptedWordKeys', () async {
-    final box = _FakeBox(<String, dynamic>{
-      'schemaVersion': 3,
+  test('MAGV4-06: пустая строка в списке — corruptedWordKeys', () async {
+    final Box box = await _openProfileBox();
+    await _seed(box, <String, Object?>{
+      ProfileKeys.schemaVersion: 3,
       ProfileKeys.repeats: <String>['  '],
     });
-    await expectLater(
-      migrateProfileBox(box),
-      throwsA(isA<ProfileMigrationFailure>().having(
-        (ProfileMigrationFailure e) => e.type,
-        'type',
-        ProfileMigrationFailureType.corruptedWordKeys,
-      )),
-    );
-    expect(box.get('schemaVersion'), 3);
+    final Map<String, Object?> before = _snapshotOf(box);
+
+    try {
+      await migrateProfileBox(box);
+      fail('ожидался ProfileMigrationFailure, а миграция прошла успешно');
+    } on ProfileMigrationFailure catch (error) {
+      expect(error.type, ProfileMigrationFailureType.corruptedWordKeys);
+    }
+    expect(_snapshotOf(box), before);
   });
 
-  test('после миграции методы моста читают написания en', () async {
-    final box = _FakeBox(Map<String, dynamic>.from(v3Profile));
-    await migrateProfileBox(box);
-    // Мост из profile_logic проверен в profile_logic-тестах; здесь
-    // фиксируем контракты wordId-функций, на которых он построен.
+  test('MAGV4-07: контракты wordId-функций, на которых построен мост', () {
     expect(isWordIdLike('1:cat'), isTrue);
     expect(isWordIdLike('cat'), isFalse);
     expect(enFromWordId('1:cat'), 'cat');
     expect(enFromWordId('cat'), isNull);
     expect(wordIdFor(1, '  Cat '), '1:cat');
   });
-}
-
-class _FakeBox {
-  _FakeBox(this.data);
-
-  final Map<String, dynamic> data;
-
-  Object? get(String key) => data[key];
-
-  bool containsKey(String key) => data.containsKey(key);
-
-  Future<void> put(String key, Object? value) async {
-    data[key] = value;
-  }
 }
