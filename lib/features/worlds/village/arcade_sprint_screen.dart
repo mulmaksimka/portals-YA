@@ -328,7 +328,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
   /// связь после ошибки).
   void _scheduleAdvance({bool correct = true}) {
     _advanceTimer?.cancel();
-    _advanceTimer = Timer(const Duration(milliseconds: correct ? 1100 : 2200), () {
+    _advanceTimer = Timer(Duration(milliseconds: correct ? 1100 : 2200), () {
       if (!mounted) return;
       setState(() {
         _roundIndex += 1;
