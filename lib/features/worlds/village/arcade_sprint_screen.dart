@@ -250,7 +250,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
       });
       ref.read(soundServiceProvider).play(SoundEffect.wrong);
       ref.read(speechServiceProvider).speak(round.word.en);
-      _scheduleAdvance();
+      _scheduleAdvance(correct: false);
     }
   }
 
@@ -271,7 +271,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     });
     ref.read(soundServiceProvider).play(SoundEffect.wrong);
     ref.read(speechServiceProvider).speak(round.word.en);
-    _scheduleAdvance();
+    _scheduleAdvance(correct: false);
   }
 
   void _openChest(SprintWord word) {
@@ -322,9 +322,13 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     });
   }
 
-  void _scheduleAdvance() {
+  /// Пауза перед следующим раундом: после верного ответа — 1100 мс,
+  /// после ошибки (и timeUp) — вдвое дольше, чтобы игрок успел
+  /// прочитать транскрипцию и правильный перевод (этап 4: обратная
+  /// связь после ошибки).
+  void _scheduleAdvance({bool correct = true}) {
     _advanceTimer?.cancel();
-    _advanceTimer = Timer(const Duration(milliseconds: 1100), () {
+    _advanceTimer = Timer(const Duration(milliseconds: correct ? 1100 : 2200), () {
       if (!mounted) return;
       setState(() {
         _roundIndex += 1;
@@ -619,11 +623,16 @@ class _WordCard extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            answeredCorrectly == null ? 'Успей выбрать перевод!' : '',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: Colors.white70),
+            answeredCorrectly == null
+                ? 'Успей выбрать перевод!'
+                : (answeredCorrectly == false
+                    ? 'Правильный ответ: ${word.ru}'
+                    : ''),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: answeredCorrectly == false
+                      ? Colors.redAccent
+                      : Colors.white70,
+                ),
           ),
           // Транскрипция из словаря — появляется после ответа, когда
           // карточка на паузе и её можно спокойно прочитать.

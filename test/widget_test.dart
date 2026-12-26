@@ -660,7 +660,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.69'), findsOneWidget);
+      expect(find.text('v0.19.70'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -1382,14 +1382,52 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.pump(const Duration(milliseconds: 6100));
       await tester.pump();
 
-      // После timeUp раунд переходит дальше, экран жив.
+      // После timeUp карточка показывает правильный перевод.
       await tester.pump(const Duration(milliseconds: 1100));
+      expect(find.textContaining('Правильный ответ:'), findsOneWidget);
+      // Пауза после ошибки вдвое дольше: переход к следующему раунду
+      // происходит после 2200 мс, а не после прежних 1100.
+      await tester.pump(const Duration(milliseconds: 1400));
       await tester.pump();
       expect(find.textContaining('Раунд 2'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('speakWord')), findsOneWidget);
     },
   );
 
+
+  testWidgets(
+    'Аркадный спринт: после неверного ответа показан правильный перевод, пауза длиннее',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(
+        placementDone: true,
+        sessionsDoneLevel1: 1,
+      );
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Сессия 1'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump();
+
+      final SprintWord word = shownTrainingWord()!;
+      // Неверный выбор: чип помечен ошибкой, карточка показывает,
+      // какой вариант был правильным.
+      await tester.tap(find.text(wrongOption(tester, word.ru)));
+      await tester.pump();
+      expect(find.text('Правильный ответ: ${word.ru}'), findsOneWidget);
+
+      // Пауза после ошибки: через 1200 мс раунд ещё не сменился —
+      // у игрока есть время прочитать транскрипцию и перевод.
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(find.text('Правильный ответ: ${word.ru}'), findsOneWidget);
+
+      // После 2200 мс раунд сменяется, карточка результата уходит.
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump();
+      expect(find.text('Правильный ответ: ${word.ru}'), findsNothing);
+      expect(shownTrainingWord(), isNotNull);
+    },
+  );
 
   testWidgets(
     'Тень страха: механику можно выключить, карточка запирается',
