@@ -10,11 +10,13 @@ import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
+import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
 import 'training_data.dart';
 import 'training_widgets.dart';
+import '../world_info.dart';
 
 /// Тренировка по ошибкам: короткий набор вопросов из слов, на которых
 /// последняя попытка была неверной (INC-051, история попыток).

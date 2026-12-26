@@ -6,8 +6,6 @@
 // кнопка «Тренировать» открывает тренировку по ошибкам. Звук и речь
 // подменяются фейками: платформенные каналы в тестах не поднимаются.
 
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

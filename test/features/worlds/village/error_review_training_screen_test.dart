@@ -21,6 +21,7 @@ import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/error_review_training_screen.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
+import 'package:portals/data/words_village.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
 class _FakeSoundService extends SoundService {
