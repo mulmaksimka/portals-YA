@@ -443,20 +443,32 @@ void main() {
       final DateTime day = DateTime.utc(2026, 12, 27);
       await store.toggleFavorite('1:cat');
       await store.addRepeatWord('2:dog');
-      await store.scoutAnswer('1:dog', correct: true, now: day);
+      // Вчерашний ответ: интервал 1 день — срок наступил сегодня.
+      await store.scoutAnswer(
+        '1:dog',
+        correct: true,
+        now: day.subtract(const Duration(days: 1)),
+      );
 
       expect(store.favorites, <String>['1:cat']);
       expect(store.repeats, <String>['2:dog']);
       expect(store.scoutStats.keys, <String>['1:dog']);
 
-      // Пул разведки и ответ — те же wordId; без статистики слово
-      // считается долгом и идёт в due.
+      // Пул разведки и ответ — те же wordId: слово со наступившим
+      // сроком и слово без статистики — оба долга.
       expect(
         store.scoutDueWords(
           pool: const <String>['1:cat', '1:dog'],
           now: day,
         ),
         <String>['1:cat', '1:dog'],
+      );
+
+      // Свежий ответ не входит в due.
+      await store.scoutAnswer('1:dog', correct: true, now: day);
+      expect(
+        store.scoutDueWords(pool: const <String>['1:cat', '1:dog'], now: day),
+        <String>['1:cat'],
       );
 
       // Повторное добавление не дублирует запись.
