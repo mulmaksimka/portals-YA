@@ -219,12 +219,9 @@ class _ErrorReviewTrainingScreenState
 
   @override
   Widget build(BuildContext context) {
-    if (_isFinished) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
+    // Пустой список раундов (слова вне словаря или уже исправлены)
+    // проверяется раньше _isFinished: иначе пустой список показал бы
+    // индикатор загрузки вместо заглушки.
     if (_rounds.isEmpty) {
       final TextTheme textTheme = Theme.of(context).textTheme;
       return Scaffold(
@@ -245,6 +242,12 @@ class _ErrorReviewTrainingScreenState
             ),
           ),
         ),
+      );
+    }
+
+    if (_isFinished) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
