@@ -17,8 +17,8 @@ import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/core/time/game_days.dart';
 import 'package:portals/core/time/streaks.dart';
-import 'package:portals/data/words_village.dart';
-import 'package:portals/data/dialogs_village.dart';
+import 'package:portals/data/content/content_repository.dart';
+import 'package:portals/data/content/village_models.dart';
 import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
@@ -545,12 +545,17 @@ class FakeProfileStore implements ProfileStore {
   }
 }
 
+late final List<VillageLevelWords> villageLevels;
+
 void main() {
   setUpAll(() async {
     // Для юнит-теста ProfileStore нужен настоящий Hive во временной папке.
     // В виджет-тестах Hive больше не используется совсем.
     Hive.init(Directory.systemTemp.createTempSync('portals_test').path);
     await Hive.openBox('profile');
+    // Реальный контент Деревни из assets/data — единственный источник истины.
+    TestWidgetsFlutterBinding.ensureInitialized();
+    villageLevels = (await loadVillageContent()).levels;
   });
 
   test('ProfileStore сохраняет и сбрасывает результат теста уровня', () async {
@@ -654,7 +659,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.67'), findsOneWidget);
+      expect(find.text('v0.19.68'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -747,16 +752,7 @@ void main() {
         ProviderScope(
           overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith(
-              (ref) => Future.value(
-                const VillageContent(
-                  levels: villageLevels,
-                  topics: wordTopics,
-                  topicsOrder: wordTopicsOrder,
-                  quests: villageDialogs,
-                ),
-              ),
-            ),
+            villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
           child: const PortalsApp(),
         ),
@@ -798,16 +794,7 @@ void main() {
         ProviderScope(
           overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith(
-              (ref) => Future.value(
-                const VillageContent(
-                  levels: villageLevels,
-                  topics: wordTopics,
-                  topicsOrder: wordTopicsOrder,
-                  quests: villageDialogs,
-                ),
-              ),
-            ),
+            villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
           child: const PortalsApp(),
         ),
@@ -851,16 +838,7 @@ void main() {
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWith(
-            (ref) => Future.value(
-              const VillageContent(
-              levels: villageLevels,
-              topics: wordTopics,
-              topicsOrder: wordTopicsOrder,
-              quests: villageDialogs,
-            ),
-            ),
-          ),
+villageContentProvider.overrideWith((ref) => loadVillageContent()),
           ],
           child: const PortalsApp(),
         ),
@@ -1232,16 +1210,7 @@ villageContentProvider.overrideWith(
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith(
-              (ref) => Future.value(
-                const VillageContent(
-                  levels: villageLevels,
-                  topics: wordTopics,
-                  topicsOrder: wordTopicsOrder,
-                  quests: villageDialogs,
-                ),
-              ),
-            ),
+            villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
         child: MaterialApp(
           home: VillageLevelScreen(world: worlds.first),
@@ -1550,16 +1519,7 @@ villageContentProvider.overrideWith(
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith(
-            (ref) => Future.value(
-              const VillageContent(
-                levels: villageLevels,
-                topics: wordTopics,
-                topicsOrder: wordTopicsOrder,
-                quests: villageDialogs,
-              ),
-            ),
-          ),
+          villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
         child: const MaterialApp(home: HomeShell()),
       ),
@@ -1715,16 +1675,7 @@ villageContentProvider.overrideWith(
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith(
-              (ref) => Future.value(
-                const VillageContent(
-                  levels: villageLevels,
-                  topics: wordTopics,
-                  topicsOrder: wordTopicsOrder,
-                  quests: villageDialogs,
-                ),
-              ),
-            ),
+            villageContentProvider.overrideWith((ref) => loadVillageContent()),
           ],
           child: MaterialApp(
             home: RepeatGameScreen(world: worlds.first, random: Random(7)),
@@ -1753,16 +1704,7 @@ villageContentProvider.overrideWith(
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith(
-            (ref) => Future.value(
-              const VillageContent(
-                levels: villageLevels,
-                topics: wordTopics,
-                topicsOrder: wordTopicsOrder,
-                quests: villageDialogs,
-              ),
-            ),
-          ),
+          villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
         child: MaterialApp(home: ScoutScreen(world: worlds.first)),
       ),
@@ -1884,16 +1826,7 @@ villageContentProvider.overrideWith(
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWith(
-            (ref) => Future.value(
-              const VillageContent(
-              levels: villageLevels,
-              topics: wordTopics,
-              topicsOrder: wordTopicsOrder,
-              quests: villageDialogs,
-            ),
-            ),
-          ),
+villageContentProvider.overrideWith((ref) => loadVillageContent()),
           ],
           child: const MaterialApp(home: WorldMapScreen()),
         ),
@@ -1973,16 +1906,7 @@ villageContentProvider.overrideWith(
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith(
-            (ref) => Future.value(
-              const VillageContent(
-                levels: villageLevels,
-                topics: wordTopics,
-                topicsOrder: wordTopicsOrder,
-                quests: villageDialogs,
-              ),
-            ),
-          ),
+          villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ],
         child: MaterialApp(home: BossScreen(world: worlds.first)),
       ),
@@ -2105,16 +2029,7 @@ villageContentProvider.overrideWith(
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith(
-              (ref) => Future.value(
-                const VillageContent(
-                  levels: villageLevels,
-                  topics: wordTopics,
-                  topicsOrder: wordTopicsOrder,
-                  quests: villageDialogs,
-                ),
-              ),
-            ),
+            villageContentProvider.overrideWith((ref) => loadVillageContent()),
           ],
           child: const MaterialApp(home: WorldMapScreen()),
         ),

@@ -12,8 +12,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' show Icons, IconData;
 import 'package:flutter/services.dart' show rootBundle;
 
-import '../dialogs_village.dart' show DialogReply, DialogStep, VillageDialogQuest;
-import '../words_village.dart' show SprintWord, VillageLevelWords;
+import 'village_models.dart';
 import 'content_validator.dart';
 
 /// Белый список иконок NPC: строковый ключ из JSON -> IconData.

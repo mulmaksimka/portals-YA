@@ -9,10 +9,18 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portals/data/words_village.dart';
+import 'package:portals/data/content/content_repository.dart';
+import 'package:portals/data/content/village_models.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
 
+late final List<VillageLevelWords> villageLevels;
+
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    villageLevels = (await loadVillageContent()).levels;
+  });
+
   group('buildTrainingRounds', () {
     test('собирает стандартные раунды: без дубликатов, верный ответ внутри', () {
       final List<TrainingRound> rounds = buildTrainingRounds(

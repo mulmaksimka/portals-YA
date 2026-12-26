@@ -13,8 +13,8 @@ import 'content_repository.dart';
 /// Типы контента доступны из провайдера — экранам этапа 2 не нужны
 /// дополнительные импорты литеральных файлов.
 export 'content_repository.dart' show VillageContent;
-export '../dialogs_village.dart' show VillageDialogQuest;
-export '../words_village.dart' show SprintWord, VillageLevelWords;
+export 'village_models.dart'
+    show DialogReply, DialogStep, VillageDialogQuest, SprintWord, VillageLevelWords;
 
 /// Асинхронный контент Деревни: словарь уровней, темы и диалоговые квесты.
 ///

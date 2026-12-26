@@ -22,9 +22,11 @@ import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/error_review_training_screen.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
 import 'package:portals/data/content/village_content_provider.dart';
-import 'package:portals/data/dialogs_village.dart';
-import 'package:portals/data/words_village.dart';
+import 'package:portals/data/content/content_repository.dart';
+import 'package:portals/data/content/village_models.dart';
 import 'package:portals/features/worlds/world_info.dart';
+
+late final List<VillageLevelWords> villageLevels;
 
 class _FakeSoundService extends SoundService {
   _FakeSoundService(super.profile);
@@ -60,16 +62,7 @@ Future<void> _pumpTraining(
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides + <Override>[
-        villageContentProvider.overrideWith(
-          (ref) => Future.value(
-            const VillageContent(
-              levels: villageLevels,
-              topics: wordTopics,
-              topicsOrder: wordTopicsOrder,
-              quests: villageDialogs,
-            ),
-          ),
-        ),
+        villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ],
       child: MaterialApp(
         home: ErrorReviewTrainingScreen(
@@ -85,6 +78,11 @@ Future<void> _pumpTraining(
 }
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    villageLevels = (await loadVillageContent()).levels;
+  });
+
   testWidgets(
     'слова вне словаря — заглушка вместо игры',
     (WidgetTester tester) async {

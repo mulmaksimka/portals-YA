@@ -5,7 +5,7 @@ import '../../../core/game/reward_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/dialogs_village.dart';
+import '../../../data/content/village_models.dart';
 
 /// Диалоговый квест: сценка с NPC.
 ///

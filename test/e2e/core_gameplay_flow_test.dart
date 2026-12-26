@@ -29,7 +29,7 @@ import 'package:portals/core/statistics/learning_activity_record.dart';
 import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/content/content_repository.dart';
-import 'package:portals/data/words_village.dart' show SprintWord;
+import 'package:portals/data/content/village_models.dart' show SprintWord;
 import 'package:portals/features/statistics/learning_activity_history.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
 

@@ -18,8 +18,8 @@ import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/learning/error_review.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/content/village_content_provider.dart';
-import 'package:portals/data/dialogs_village.dart';
-import 'package:portals/data/words_village.dart';
+import 'package:portals/data/content/content_repository.dart';
+import 'package:portals/data/content/village_models.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/word_eater_screen.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
@@ -46,16 +46,7 @@ Future<void> _pumpWordEater(
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides + <Override>[
-        villageContentProvider.overrideWith(
-          (ref) => Future.value(
-            const VillageContent(
-              levels: villageLevels,
-              topics: wordTopics,
-              topicsOrder: wordTopicsOrder,
-              quests: villageDialogs,
-            ),
-          ),
-        ),
+        villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -71,8 +62,15 @@ Future<void> _pumpWordEater(
   await tester.pump();
 }
 
+late final List<VillageLevelWords> villageLevels;
+
 void main() {
-  final TrainingRound round0 = buildTrainingRounds(
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    villageLevels = (await loadVillageContent()).levels;
+  });
+
+  TrainingRound round0() => buildTrainingRounds(
     pool: villageLevels[0].allWords,
     count: 1,
     optionCount: 6,

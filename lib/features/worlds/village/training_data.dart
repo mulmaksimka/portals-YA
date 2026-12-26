@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import '../../../core/learning/answer_checker.dart';
-import '../../../data/words_village.dart';
+import '../../../data/content/village_models.dart';
 
 /// Сборка вариантов ответа: правильный перевод плюс уникальные
 /// отвлекающие из пула. Устойчива к пулам меньше optionCount:
