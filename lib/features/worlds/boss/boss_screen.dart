@@ -66,7 +66,7 @@ class _BossScreenState extends ConsumerState<BossScreen> {
   void _initRounds(VillageContent content) {
     _rounds = buildMixedRounds(
       pool: <SprintWord>[
-        for (final VillageLevelWords data in villageLevels) ...data.allWords,
+        for (final VillageLevelWords data in content.levels) ...data.allWords,
       ],
       count: _fight.totalShields,
       optionCount: 4,

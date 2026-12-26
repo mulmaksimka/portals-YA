@@ -1725,7 +1725,7 @@ villageContentProvider.overrideWith(
                 ),
               ),
             ),
-          ],,
+          ],
           child: MaterialApp(
             home: RepeatGameScreen(world: worlds.first, random: Random(7)),
           ),
