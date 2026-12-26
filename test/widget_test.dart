@@ -1364,6 +1364,33 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
   );
 
   testWidgets(
+    'Аркадный спринт: время истекло — раунд улетает, экран не ломается',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(
+        placementDone: true,
+        sessionsDoneLevel1: 1,
+      );
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Сессия 1'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump();
+
+      // Не отвечаем: карточка летит 6 секунд и уходит без ответа.
+      await tester.pump(const Duration(milliseconds: 6100));
+      await tester.pump();
+
+      // После timeUp раунд переходит дальше, экран жив.
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump();
+      expect(find.textContaining('Раунд 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('speakWord')), findsOneWidget);
+    },
+  );
+
+
+  testWidgets(
     'Тень страха: механику можно выключить, карточка запирается',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);

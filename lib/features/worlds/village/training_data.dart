@@ -44,6 +44,15 @@ bool isTrainingChoiceCorrect({
   required int correctIndex,
   required int selectedIndex,
 }) {
+  // Индексы вне диапазона (выбор ещё не сделан или время истекло —
+  // -1) означают «неверный ответ», а не исключение: ветка build
+  // экранов вызывает эту проверку и после timeUp.
+  if (correctIndex < 0 ||
+      correctIndex >= options.length ||
+      selectedIndex < 0 ||
+      selectedIndex >= options.length) {
+    return false;
+  }
   final AnswerCheckResult result = const AnswerChecker(
     AnswerNormalizer(),
   ).check(

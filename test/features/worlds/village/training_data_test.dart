@@ -151,4 +151,64 @@ void main() {
       }
     });
   });
+
+  group('isTrainingChoiceCorrect', () {
+    test('верный и неверный выбор распознаются', () {
+      final List<TrainingRound> rounds = buildTrainingRounds(
+        pool: villageLevels[0].allWords,
+        count: 1,
+        optionCount: 4,
+        random: Random(7),
+      );
+      final TrainingRound round = rounds.single;
+      final int correct = round.correctIndex;
+      final int wrong = (correct + 1) % round.options.length;
+
+      expect(
+        isTrainingChoiceCorrect(
+          options: round.options,
+          correctIndex: correct,
+          selectedIndex: correct,
+        ),
+        isTrue,
+      );
+      expect(
+        isTrainingChoiceCorrect(
+          options: round.options,
+          correctIndex: correct,
+          selectedIndex: wrong,
+        ),
+        isFalse,
+      );
+    });
+
+    test('индексы вне диапазона отвечают false и не бросают исключение', () {
+      final List<TrainingRound> rounds = buildTrainingRounds(
+        pool: villageLevels[0].allWords,
+        count: 1,
+        optionCount: 4,
+        random: Random(7),
+      );
+      final TrainingRound round = rounds.single;
+
+      // Выбор ещё не сделан (до ответа) и время истекло (timeUp).
+      expect(
+        isTrainingChoiceCorrect(
+          options: round.options,
+          correctIndex: round.correctIndex,
+          selectedIndex: -1,
+        ),
+        isFalse,
+      );
+      // Повреждённая/устаревшая разметка раунда не ломает экран.
+      expect(
+        isTrainingChoiceCorrect(
+          options: round.options,
+          correctIndex: -1,
+          selectedIndex: 0,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

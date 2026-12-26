@@ -219,7 +219,10 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
         isNew: round.isNew,
         correct: true,
       ));
-      setState(() => _answered = true);
+      setState(() {
+        _answered = true;
+        _chosenIndex = index;
+      });
 
       // Голос: слово звучит при верном и неверном ответе — так
       // запоминается произношение.
