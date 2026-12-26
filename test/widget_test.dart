@@ -1334,8 +1334,9 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.pump();
 
       // Повторная сессия собирается из реального контента: 5 новых слов
-      // сессии плюс закрепление (повторяемых ещё нет - новые слова).
-      for (int round = 0; round < 10; round++) {
+      // сессии плюс 3 закрепления (_reviewRounds; повторяемых ещё нет -
+      // закрепляются новые слова).
+      for (int round = 0; round < 8; round++) {
         final SprintWord? word = shownTrainingWord();
         expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
         await tester.tap(find.text(word!.ru));
