@@ -21,6 +21,12 @@ enum ProfileMigrationFailureType {
   /// Архив миграции стрика повреждён либо некорректен.
   corruptedStreakBackup,
 
+  /// Словарные ключи (favorites, repeats, scout, reviewCards,
+  /// reviewQueue) повреждены: ожидается строка, получено нечто иное,
+  /// либо строка пустая и не может быть превращена в wordId (миграция
+  /// v3 → v4, A3-06). Данные не удаляются — миграция останавливается.
+  corruptedWordKeys,
+
   /// Сбой чтения Hive. Единственные типы, для которых допустим повтор.
   storageRead,
 

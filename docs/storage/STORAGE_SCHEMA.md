@@ -392,3 +392,50 @@ BKP-001. Экспорт допускает единственную запись
 - `diagnosticLogProvider` — nullable, без подмены no-op (прецедент
   INC-051): диагностика не роняет геймплей. Подмена в main.dart:
   HiveDiagnosticLog поверх профильного box.
+
+## 14. Дополнение A3-06 этап 2 (27.12.2026, v0.19.74) — словарные ключи на wordId
+
+Миграция `kProfileSchemaVersion` 3 → 4 (profile_migrations.dart). Словарные
+ключи переезжают с написаний en на детерминированные wordId
+`<уровень>:<en>` (lib/data/content/word_id.dart, единая функция `wordIdFor`).
+
+Ключи-слова, затронутые миграцией v3 → v4 (все — в боксе `profile`):
+
+- `favorites`, `repeats` (List<String> en → List<String> wordId);
+- `scout` (Map<String en, {n, ef, iv, due}> → Map<String wordId, ...>);
+- `reviewCards` (Map<String en, ReviewCard.toMap()> → Map<String wordId, ...>;
+  внутреннее поле `wordId` карточки синхронизируется с новым ключом);
+- `reviewQueue` (List<String> en → List<String> wordId).
+
+Правила миграции (унаследованы от INC-041 и расширены):
+
+1. Исходное значение каждого ключа сохраняется в архивный ключ
+   `favoritesV3Backup`, `repeatsV3Backup`, `scoutV3Backup`,
+   `reviewCardsV3Backup`, `reviewQueueV3Backup` (константы в
+   profile_migrations.dart). Данные никогда не удаляются молча.
+2. Возобновляемость: если архивный ключ уже существует, конвертация
+   пропускается. Если значение уже состоит из wordId-подобных строк
+   (прерванная миграция без версии), конвертация тоже пропускается —
+   повторный запуск не даёт «1:1:cat».
+3. Уровень для legacy-записей: `kV4LegacyWordLevel = 1`. Старые ключи
+   не хранят уровень; всё содержимое контента Деревни — уровень 1.
+   Записи, не входящие в контент, сохраняются в архивах с исходным
+   написанием (не удаляются).
+4. Повреждение: нестроковые элементы списков, нестроковые ключи карт,
+   пустые строки/ключи — `ProfileMigrationFailure` с новым типом
+   `corruptedWordKeys`; новых значений не записывается, миграция
+   останавливается (fail-fast, прецедент streak).
+5. История попыток (`learningAttemptHistory`), статистика сессий
+   (`learningActivityHistory`) и снимок прогресса НЕ мигрируются:
+   их records остаются с en-`exerciseId`. Экраны ошибок (error_review)
+   на этапе 3 продолжат читать и en, и wordId (проверка `isWordIdLike`).
+6. Мост этапа 2 (profile_logic.dart, константа `kLegacyWordLevel = 1`):
+   методы записи `toggleFavorite`, `addRepeatWord`, `removeRepeatWord`,
+   `scoutAnswer` конвертируют en в wordId уровня 1; методы чтения
+   `favorites`, `repeats`, `scoutStats` возвращают написания en
+   (`enFromWordId`); `scoutDueWords` ищет по wordId, возвращает en.
+   Сигнатуры (и экраны) не меняются до этапа 3.
+7. `ReviewScheduler` (review_scheduler.dart) правок не требует: ключи
+   карты `reviewCards` и поле `wordId` карточек после миграции
+   согласованы; методы принимают wordId как и раньше. На этапе 3 экраны
+   начнут передавать wordId из контента (`SprintWord.idFor(level)`).

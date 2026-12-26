@@ -10,42 +10,10 @@ library;
 
 import 'package:flutter/material.dart';
 
-/// Детерминированный идентификатор слова (A3-06, схема v2).
-///
-/// Единая функция для всего проекта: хранилища (SM-2, попытки,
-/// избранное) в этапах 2–4 A3-06 переезжают с ключей-написаний на
-/// эти идентификаторы. Правило: `<уровень>:<en в нижнем регистре,
-/// без внешних пробелов>`. Смена регистра или пробелов в en НЕ меняет
-/// идентификатор; разные уровни дают разные идентификаторы одного слова.
-String wordIdFor(int level, String en) {
-  final String normalized = en.trim().toLowerCase();
-  if (normalized.isEmpty) {
-    throw ArgumentError.value(en, 'en', 'пустое английское слово');
-  }
-  return '$level:$normalized';
-}
+import 'word_id.dart';
 
-/// Смысл слова по ТЗ этапа 4 (schemaVersion 2): одно значение —
-/// один контекст. На этапе 1 A3-06 модель подключается к схеме
-/// контента, но рантайм её ещё не читает — миграция и экраны идут
-/// следующими этапами A3-06.
-class WordSense {
-  /// Каноническое английское написание слова.
-  final String en;
-
-  /// Детерминированный идентификатор из [wordIdFor].
-  final String id;
-
-  /// Принимаемые варианты перевода, кроме основного (ru). Пустой
-  /// список — принимается только основное значение.
-  final List<String> acceptedAnswers;
-
-  const WordSense({
-    required this.en,
-    required this.id,
-    this.acceptedAnswers = const <String>[],
-  });
-}
+export 'word_id.dart'
+    show WordSense, wordIdFor, isWordIdLike, enFromWordId;
 
 class SprintWord {
   final String en;

@@ -164,6 +164,7 @@ class _MigrationErrorScreen extends StatelessWidget {
       case ProfileMigrationFailureType.corruptedSchemaVersion:
       case ProfileMigrationFailureType.corruptedStreakDay:
       case ProfileMigrationFailureType.corruptedStreakBackup:
+      case ProfileMigrationFailureType.corruptedWordKeys:
         return 'Не удалось прочитать сохранённый профиль.\nВаши данные не удалены.';
       case ProfileMigrationFailureType.storageRead:
       case ProfileMigrationFailureType.storageWrite:
