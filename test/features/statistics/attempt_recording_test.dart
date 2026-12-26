@@ -18,6 +18,7 @@ import 'package:portals/core/storage/in_memory_profile_store.dart';
 import 'package:portals/core/learning/error_review.dart';
 import 'package:portals/core/storage/profile_store.dart';
 import 'package:portals/data/content/village_content_provider.dart';
+import 'package:portals/data/dialogs_village.dart';
 import 'package:portals/data/words_village.dart';
 import 'package:portals/features/statistics/learning_attempt_history.dart';
 import 'package:portals/features/worlds/village/word_eater_screen.dart';
