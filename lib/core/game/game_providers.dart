@@ -8,8 +8,8 @@
 //
 // Подключение в composition root: Hive должен быть инициализирован,
 // а Box — открыт до создания корневого виджета. profileBoxProvider
-// переопределяется в ProviderScope.overrides тем же Box, который
-// использует ProfileStore. Продуктовую политику (порог и награды)
+// (см. core/storage/profile_store.dart) переопределяется в
+// ProviderScope.overrides тем же Box, который использует ProfileStore. Продуктовую политику (порог и награды)
 // тоже нужно переопределить — дефолтов в этом файле намеренно нет.
 //
 // FutureProvider не подписывается на внешние изменения Hive: после
@@ -19,8 +19,6 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:hive/hive.dart';
-
 import '../storage/profile_store.dart';
 
 import 'game_progress_repository.dart';
@@ -29,21 +27,11 @@ import 'game_progress_snapshot.dart';
 
 import 'game_session_coordinator.dart';
 
-/// Подменяется в composition root приложения.
-///
-/// После открытия профиля передайте сюда тот же Box,
-/// который использует ProfileStore.
-final profileBoxProvider = Provider<Box<dynamic>>((ref) {
-  throw StateError(
-    'profileBoxProvider не настроен. '
-    'Передайте открытый Hive Box через ProviderScope.overrides.',
-  );
-});
-
-/// Единый ProfileStore для игрового ядра.
-final profileStoreProvider = Provider<ProfileStore>((ref) {
-  return HiveProfileStore(ref.watch(profileBoxProvider));
-});
+// Аудит A3-11: локальные profileBoxProvider и profileStoreProvider
+// удалены. profileBoxProvider живёт в core/storage/profile_store.dart,
+// profileStoreProvider — единственный в приложении (из того же файла):
+// игровой репозиторий и экраны получают один и тот же экземпляр
+// ProfileStore, а не два независимых поверх одного Box.
 
 /// Один репозиторий на контейнер Riverpod.
 ///

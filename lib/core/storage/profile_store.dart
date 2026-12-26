@@ -260,8 +260,22 @@ Set<String> decodeRewardRegistry(Object? raw, {bool? keyExists}) {
   return result;
 }
 
+/// Провайдер открытого профильного Box. Перенесён сюда из
+/// core/game/game_providers.dart (аудит A3-11): Box — понятие
+/// хранилища, а не игрового ядра, и провайдер обязан жить в
+/// storage-слое. Приложение переопределяет его в composition root
+/// тем же Box, который уже открыт до корневого виджета.
+final profileBoxProvider = Provider<Box<dynamic>>((ref) {
+  throw StateError(
+    'profileBoxProvider не настроен. '
+    'Передайте открытый Hive Box через ProviderScope.overrides.',
+  );
+});
+
 /// Провайдер профиля: приложение получает HiveProfileStore, тесты
 /// подставляют свою реализацию через overrideWithValue.
+/// Единственный провайдер ProfileStore в приложении (аудит A3-11):
+/// и экраны, и игровое ядро получают один и тот же экземпляр.
 final profileStoreProvider = Provider<ProfileStore>((ref) {
-  return HiveProfileStore(Hive.box(ProfileKeys.profileBoxName));
+  return HiveProfileStore(ref.watch(profileBoxProvider));
 });

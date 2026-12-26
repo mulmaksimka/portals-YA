@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:portals/core/game/game_providers.dart';
 import 'package:portals/core/game/game_session_coordinator.dart';
+import 'package:portals/core/storage/profile_store.dart';
 
 void main() {
   late Directory directory;
@@ -57,6 +58,16 @@ void main() {
     final second = container.read(gameProgressRepositoryProvider);
 
     expect(identical(first, second), isTrue);
+  });
+
+  test('профильный провайдер един: экземпляр переиспользуется (A3-11)', () {
+    // После аудита A3-11 профильный провайдер один на приложение:
+    // его читают и экраны (core/storage), и игровое ядро (этот файл).
+    final first = container.read(profileStoreProvider);
+    final second = container.read(profileStoreProvider);
+
+    expect(identical(first, second), isTrue);
+    expect(first, isA<HiveProfileStore>());
   });
 
   test('создаёт координатор с внедрёнными зависимостями', () {

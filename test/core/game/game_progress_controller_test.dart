@@ -9,6 +9,7 @@ import 'package:hive/hive.dart';
 import 'package:portals/core/game/game_progress_controller.dart';
 
 import 'package:portals/core/game/game_providers.dart';
+import 'package:portals/core/storage/profile_store.dart';
 
 import 'package:portals/core/game/game_session_coordinator.dart';
 

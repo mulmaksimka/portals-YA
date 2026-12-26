@@ -79,6 +79,10 @@ Future<void> _startWithMigrationChecks() async {
   // бросает StateError — поэтому composition root обязан дать значение.
   final ProviderScope app = ProviderScope(
     overrides: <Override>[
+      // Аудит A3-11: единый профильный Box для экранов и игрового ядра.
+      // profileStoreProvider больше не читает Hive.box напрямую,
+      // а получает Box отсюда — экземпляр ProfileStore один на приложение.
+      profileBoxProvider.overrideWithValue(box),
       activityHistoryProvider.overrideWithValue(
         HiveLearningActivityHistory(Hive.box(ProfileKeys.profileBoxName)),
       ),
