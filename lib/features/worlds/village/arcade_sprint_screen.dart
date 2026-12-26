@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dictionary/dictionary_service.dart';
 import '../../../core/game/reward_service.dart';
-import '../../../core/game/sprint_session!.dart';
+import '../../../core/game/sprint_session.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/storage/profile_store.dart';
@@ -491,7 +491,7 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
                     ? TweenAnimationBuilder<double>(
                         key: ValueKey<int>(_roundIndex),
                         tween: Tween<double>(begin: 1, end: -1),
-                        duration: Duration(milliseconds: _flightMs),
+                        duration: Duration(milliseconds: _flightMs!),
                         curve: Curves.linear,
                         onEnd: _onTimeUp,
                         builder: (BuildContext context, double value, _) {
