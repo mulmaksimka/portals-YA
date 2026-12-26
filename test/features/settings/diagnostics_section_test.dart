@@ -35,6 +35,15 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+
+    // Секция «Диагностика» внизу списка — докручиваем до неё (ListView
+    // настроек длинный; прецедент dragUntilVisible в widget_test.dart).
+    await tester.dragUntilVisible(
+      find.text('Диагностика'),
+      find.byType(ListView).first,
+      const Offset(0, -300),
+    );
+    await tester.pump();
   }
 
   Future<void> openDiagnostics(WidgetTester tester) async {
