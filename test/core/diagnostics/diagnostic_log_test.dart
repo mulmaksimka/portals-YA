@@ -1,6 +1,7 @@
 // Юнит-тесты журнала ошибок (INC-058): append/getLast/clear, перезапись,
 // битые записи, обрезка длинного стека. Реальный box на диске —
-// прецедент hive_learning_attempt_history_test.
+// прецедент hive_learning_attempt_history_test: reopen через await
+// Hive.close() и повторный openBox с тем же именем.
 
 import 'dart:io';
 
@@ -16,15 +17,16 @@ void main() {
     Hive.init(tempDir.path);
   });
 
-  tearDown(() {
-    Hive.deleteFromDisk();
-    tempDir.deleteSync(recursive: true);
+  tearDown(() async {
+    await Hive.close();
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
   });
 
-  Future<Box> openBox() async {
-    final Box box = await Hive.openBox('diag_test_${DateTime.now().millisecondsSinceEpoch}');
-    return box;
-  }
+  // Имя фиксированное, не из часов: reopen переоткрывает ТОТ ЖЕ бокс,
+  // остальные тесты в своих setUp/tearDown изолированы по директории.
+  Future<Box> openBox() => Hive.openBox('diag_test_box');
 
   test('InMemoryDiagnosticLog: append, getLast, clear', () async {
     final InMemoryDiagnosticLog log = InMemoryDiagnosticLog();
@@ -52,19 +54,16 @@ void main() {
     final Box first = await openBox();
     final HiveDiagnosticLog log = HiveDiagnosticLog(first);
     await log.append(summary: 'сбой построения', stack: 'stack');
-    await first.close();
+    await Hive.close();
 
-    final Box second = await openBox();
-    final HiveDiagnosticLog reopened = HiveDiagnosticLog(second);
-    expect(reopened.getLast()!.summary, 'сбой построения');
-    await second.close();
+    final Box reopened = await openBox();
+    final HiveDiagnosticLog second = HiveDiagnosticLog(reopened);
+    expect(second.getLast()!.summary, 'сбой построения');
   });
 
   test('HiveDiagnosticLog: отсутствующий ключ — null', () async {
     final Box box = await openBox();
-    final HiveDiagnosticLog log = HiveDiagnosticLog(box);
-    expect(log.getLast(), isNull);
-    await box.close();
+    expect(HiveDiagnosticLog(box).getLast(), isNull);
   });
 
   test('HiveDiagnosticLog: битая запись читается как null', () async {
@@ -78,11 +77,11 @@ void main() {
       'stack': 'ok',
     });
     expect(HiveDiagnosticLog(box).getLast(), isNull);
-    await box.close();
   });
 
-  test('длинный стек обрезается с пометкой', () async {
-    final InMemoryDiagnosticLog log = InMemoryDiagnosticLog();
+  test('HiveDiagnosticLog: длинный стек обрезается с пометкой', () async {
+    final Box box = await openBox();
+    final HiveDiagnosticLog log = HiveDiagnosticLog(box);
     final String longStack = 'frame\n' * 1000;
     await log.append(summary: 's', stack: longStack);
     final String stored = log.getLast()!.stack;
