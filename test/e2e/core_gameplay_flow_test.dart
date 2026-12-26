@@ -34,6 +34,9 @@ import 'package:portals/features/statistics/learning_activity_history.dart';
 import 'package:portals/features/worlds/village/training_data.dart';
 
 void main() {
+  // rootBundle (контент Деревни) требует инициализированного binding.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory directory;
   late Box<dynamic> box;
   late GameProgressRepository repository;
