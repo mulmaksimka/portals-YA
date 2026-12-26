@@ -14,7 +14,8 @@ import 'content_repository.dart';
 /// дополнительные импорты литеральных файлов.
 export 'content_repository.dart' show VillageContent;
 export 'village_models.dart'
-    show DialogReply, DialogStep, VillageDialogQuest, SprintWord, VillageLevelWords;
+    show DialogReply, DialogStep, VillageDialogQuest, SprintWord,
+        VillageLevelWords, WordSense, wordIdFor;
 
 /// Асинхронный контент Деревни: словарь уровней, темы и диалоговые квесты.
 ///

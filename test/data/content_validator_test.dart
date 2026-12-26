@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portals/data/content/content_validator.dart';
+import 'package:portals/data/content/village_models.dart';
 
 Map<String, Object?> _baseWords() {
   Map<String, Object?> word(String en, String ru, {bool rare = false}) =>
@@ -213,6 +214,58 @@ void main() {
         allowedLevels: {1},
       ),
       isNotEmpty,
+    );
+  });
+
+  // A3-06 этап 1: детерминированные идентификаторы слов.
+
+  test('wordIdFor: нормализует написание и различает уровни', () {
+    expect(wordIdFor(1, '  Cat '), '1:cat');
+    expect(wordIdFor(2, 'cat'), '2:cat');
+    expect(wordIdFor(1, 'cat') == wordIdFor(2, 'cat'), isFalse);
+  });
+
+  test('wordIdFor: пустое слово отклоняется', () {
+    expect(() => wordIdFor(1, '   '), throwsArgumentError);
+  });
+
+  test('валидатор: id по формуле проходит валидацию', () {
+    final data = _baseWords();
+    final level = (data['levels'] as List<Object?>)[0] as Map<String, Object?>;
+    for (final session in level['sessions'] as List<Object?>) {
+      for (final rawWord in session as List<Object?>) {
+        final word = rawWord as Map<String, Object?>;
+        word['id'] = wordIdFor(1, word['en'] as String);
+      }
+    }
+    expect(validateVillageWordsJson(data), isEmpty);
+  });
+
+  test('валидатор: id не по детерминированной формуле — ошибка', () {
+    final data = _baseWords();
+    final level = (data['levels'] as List<Object?>)[0] as Map<String, Object?>;
+    final session = (level['sessions'] as List<Object?>)[0] as List<Object?>;
+    (session[0] as Map<String, Object?>)['id'] = '1:WRONG';
+    final errors = validateVillageWordsJson(data);
+    expect(errors, isNotEmpty);
+    expect(
+      errors.any((e) => e.contains('не совпадает с детерминированным')),
+      isTrue,
+    );
+  });
+
+  test('валидатор: дубликат после нормализации — ошибка', () {
+    final data = _baseWords();
+    final level = (data['levels'] as List<Object?>)[0] as Map<String, Object?>;
+    final session = (level['sessions'] as List<Object?>)[0] as List<Object?>;
+    // Пробелы и регистр: точного дубликата нет ('a1' != '  A1 '),
+    // но после нормализации (trim+lowercase) слова совпадают —
+    // тест проверяет именно нормализацию, а не точный дубликат.
+    (session[1] as Map<String, Object?>)['en'] = '  A1 ';
+    final errors = validateVillageWordsJson(data);
+    expect(
+      errors.any((e) => e.contains('повторяется — разным словам требуются')),
+      isTrue,
     );
   });
 }

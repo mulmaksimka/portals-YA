@@ -10,6 +10,43 @@ library;
 
 import 'package:flutter/material.dart';
 
+/// Детерминированный идентификатор слова (A3-06, схема v2).
+///
+/// Единая функция для всего проекта: хранилища (SM-2, попытки,
+/// избранное) в этапах 2–4 A3-06 переезжают с ключей-написаний на
+/// эти идентификаторы. Правило: `<уровень>:<en в нижнем регистре,
+/// без внешних пробелов>`. Смена регистра или пробелов в en НЕ меняет
+/// идентификатор; разные уровни дают разные идентификаторы одного слова.
+String wordIdFor(int level, String en) {
+  final String normalized = en.trim().toLowerCase();
+  if (normalized.isEmpty) {
+    throw ArgumentError.value(en, 'en', 'пустое английское слово');
+  }
+  return '$level:$normalized';
+}
+
+/// Смысл слова по ТЗ этапа 4 (schemaVersion 2): одно значение —
+/// один контекст. На этапе 1 A3-06 модель подключается к схеме
+/// контента, но рантайм её ещё не читает — миграция и экраны идут
+/// следующими этапами A3-06.
+class WordSense {
+  /// Каноническое английское написание слова.
+  final String en;
+
+  /// Детерминированный идентификатор из [wordIdFor].
+  final String id;
+
+  /// Принимаемые варианты перевода, кроме основного (ru). Пустой
+  /// список — принимается только основное значение.
+  final List<String> acceptedAnswers;
+
+  const WordSense({
+    required this.en,
+    required this.id,
+    this.acceptedAnswers = const <String>[],
+  });
+}
+
 class SprintWord {
   final String en;
   final String ru;
@@ -17,7 +54,19 @@ class SprintWord {
   /// Редкое слово: за верный ответ открывается сундук с наградой.
   final bool rare;
 
-  const SprintWord(this.en, this.ru, {this.rare = false});
+  /// Явный идентификатор слова (A3-06). Необязателен: если не задан,
+  /// идентификатор вычисляется детерминированно [wordIdFor] от уровня.
+  final String? id;
+
+  const SprintWord(this.en, this.ru, {this.rare = false, this.id});
+
+  /// Идентификатор слова в контексте уровня [level]: явный из контента
+  /// или детерминированный по единой формуле.
+  String idFor(int level) => id ?? wordIdFor(level, en);
+
+  /// Смысл слова по схеме v2 (этап 4 ТЗ). На этапе 1 A3-06 не читается
+  /// рантаймом — подготовка почвы для миграции хранилищ.
+  WordSense sense(int level) => WordSense(en: en, id: idFor(level));
 }
 
 class VillageLevelWords {

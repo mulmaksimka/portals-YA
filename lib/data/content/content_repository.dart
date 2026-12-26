@@ -158,5 +158,8 @@ SprintWord _wordFromJson(Map<String, Object?> json) {
     json['en'] as String,
     json['ru'] as String,
     rare: json['rare'] as bool? ?? false,
+    // A3-06 этап 1: id опционален; отсутствующее поле означает
+    // детерминированный идентификатор wordIdFor(level, en) на экранах.
+    id: json['id'] as String?,
   );
 }

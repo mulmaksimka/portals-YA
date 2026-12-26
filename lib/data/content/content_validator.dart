@@ -1,12 +1,17 @@
 /// Валидатор учебного контента (audit A3-07).
 ///
-/// Чистый Dart без Flutter-зависимостей: проверяет структуру
-/// JSON-представлений контента (assets/data/*.json). Каждый метод
+/// Проверяет структуру JSON-представлений контента
+/// (assets/data/*.json). Функции не полагаются на Flutter API:
+/// единственный локальный импорт — village_models.dart, откуда
+/// берётся детерминированная функция wordIdFor (A3-06); она чистая,
+/// хотя библиотека целиком тянет IconData для диалоговых квестов. Каждый метод
 /// возвращает список человекочитаемых ошибок; пустой список — контент
 /// валиден. Инварианты отражают текущую схему контента Деревни (мир A1):
 /// 3 уровня по 3 сессии × 5 слов + чек из 10, ровно одно редкое слово
 /// на уровень, ровно одна верная реплика на шаг диалога.
 library;
+
+import 'village_models.dart';
 
 List<String> validateVillageWordsJson(Map<String, Object?> data) {
   final errors = <String>[];
@@ -17,6 +22,7 @@ List<String> validateVillageWordsJson(Map<String, Object?> data) {
   }
 
   final allEn = <String>{};
+  final allIds = <String>{};
   final seenLevels = <int>{};
 
   for (final levelRaw in levelsRaw) {
@@ -44,6 +50,7 @@ List<String> validateVillageWordsJson(Map<String, Object?> data) {
 
     var rareCount = 0;
     final levelEn = <String>{};
+    final levelEnNormalized = <String>{};
     for (var i = 0; i < sessions.length; i++) {
       final sessionRaw = sessions[i];
       final words = sessionRaw is List ? sessionRaw : null;
@@ -76,7 +83,34 @@ List<String> validateVillageWordsJson(Map<String, Object?> data) {
           if (!levelEn.add(en)) {
             errors.add('words.level $level: дубликат слова "$en" в сессиях');
           }
+          final normalized = en.trim().toLowerCase();
+          if (!levelEnNormalized.add(normalized)) {
+            errors.add(
+              'words.level $level: нормализованное слово "$normalized" повторяется — разным словам требуются разные идентификаторы',
+            );
+          }
           allEn.add(en);
+        }
+        // A3-06 этап 1: идентификатор слова, если задан в контенте,
+        // обязан совпадать с детерминированной формулой — иначе
+        // хранилища этапа 2 разойдутся с контентом.
+        final rawId = w['id'];
+        if (rawId != null) {
+          if (rawId is! String || rawId.trim().isEmpty) {
+            errors.add(
+              'words.level $level.session $i.word $j: поле id должно быть непустой строкой',
+            );
+          } else if (en is String && en.trim().isNotEmpty) {
+            final expected = wordIdFor(level, en);
+            if (rawId != expected) {
+              errors.add(
+                'words.level $level.session $i.word $j: id "$rawId" не совпадает с детерминированным "$expected" (wordIdFor)',
+              );
+            }
+            if (!allIds.add(rawId)) {
+              errors.add('words.level $level: дубликат id "$rawId"');
+            }
+          }
         }
       }
     }
@@ -99,6 +133,14 @@ List<String> validateVillageWordsJson(Map<String, Object?> data) {
         if (en is! String || en.trim().isEmpty) {
           errors.add('words.level $level.checkWords[$j]: поле en пустое');
           continue;
+        }
+        // A3-06 этап 1: чек-слово наследует идентификатор из сессий;
+        // расхождение id между сессией и чек-списком недопустимо.
+        final checkRawId = w?['id'];
+        if (checkRawId != null && checkRawId != wordIdFor(level, en)) {
+          errors.add(
+            'words.level $level.checkWords[$j]: id "$checkRawId" не совпадает с детерминированным "${wordIdFor(level, en)}" (wordIdFor)',
+          );
         }
         if (!levelEn.contains(en)) {
           errors.add(
