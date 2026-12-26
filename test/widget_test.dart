@@ -1971,7 +1971,19 @@ villageContentProvider.overrideWith(
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        overrides: [
+          profileStoreProvider.overrideWithValue(fake),
+          villageContentProvider.overrideWith(
+            (ref) => Future.value(
+              const VillageContent(
+                levels: villageLevels,
+                topics: wordTopics,
+                topicsOrder: wordTopicsOrder,
+                quests: villageDialogs,
+              ),
+            ),
+          ),
+        ],
         child: MaterialApp(home: BossScreen(world: worlds.first)),
       ),
     );
