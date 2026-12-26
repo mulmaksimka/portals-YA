@@ -7,7 +7,6 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portals/core/learning/answer_checker.dart';
-import 'package:portals/core/learning/answer_normalizer.dart';
 import 'package:portals/core/learning/learning_session.dart';
 import 'package:portals/core/learning/learning_session_state.dart';
 import 'package:portals/core/learning/learning_session_engine.dart';

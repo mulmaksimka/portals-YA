@@ -5,7 +5,6 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portals/core/learning/answer_checker.dart';
-import 'package:portals/core/learning/answer_normalizer.dart';
 
 void main() {
   const checker = AnswerChecker(AnswerNormalizer());
