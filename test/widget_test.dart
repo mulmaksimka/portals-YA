@@ -745,7 +745,19 @@ void main() {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          overrides: [
+          profileStoreProvider.overrideWithValue(fake),
+            villageContentProvider.overrideWith(
+              (ref) => Future.value(
+                const VillageContent(
+                  levels: villageLevels,
+                  topics: wordTopics,
+                  topicsOrder: wordTopicsOrder,
+                  quests: villageDialogs,
+                ),
+              ),
+            ),
+        ],
           child: const PortalsApp(),
         ),
       );
@@ -784,7 +796,19 @@ void main() {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [profileStoreProvider.overrideWithValue(fake)],
+          overrides: [
+          profileStoreProvider.overrideWithValue(fake),
+            villageContentProvider.overrideWith(
+              (ref) => Future.value(
+                const VillageContent(
+                  levels: villageLevels,
+                  topics: wordTopics,
+                  topicsOrder: wordTopicsOrder,
+                  quests: villageDialogs,
+                ),
+              ),
+            ),
+        ],
           child: const PortalsApp(),
         ),
       );
@@ -1206,7 +1230,19 @@ villageContentProvider.overrideWith(
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [profileStoreProvider.overrideWithValue(fake)],
+        overrides: [
+          profileStoreProvider.overrideWithValue(fake),
+            villageContentProvider.overrideWith(
+              (ref) => Future.value(
+                const VillageContent(
+                  levels: villageLevels,
+                  topics: wordTopics,
+                  topicsOrder: wordTopicsOrder,
+                  quests: villageDialogs,
+                ),
+              ),
+            ),
+        ],
         child: MaterialApp(
           home: VillageLevelScreen(world: worlds.first),
         ),
