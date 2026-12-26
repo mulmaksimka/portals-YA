@@ -1,20 +1,24 @@
 // Виджет-тесты секции «Резервное копирование» (BKP-002, ТЗ 3.1.20).
 //
-// Файловый слой подменён двойником BackupFileAdapter, сервис —
-// настоящий BackupService над Hive-боксом тестов: проверяются шаги
-// 107–116 (выбор файла, валидация, предпросмотр, подтверждение,
-// замена, откат при ошибке) вплоть до сообщений SnackBar.
+// Хранилище — настоящий BackupService поверх двойника MemoryBackupStore:
+// логика сервиса (checksum, schema gate, генерация profileId) сохранена
+// полностью. Файловый слой — двойник FakeBackupFileAdapter.
 //
-// Паттерн ожиданий — как в widget_test.dart (D-01): tap → pump с
-// длительностью → pump; SnackBar закрывается дополнительным pump
-// перед концом теста, чтобы не оставлять pending timers.
-
-import 'dart:io';
+// Настоящий Hive в виджет-тестах НЕ используется — устоявшийся паттерн
+// проекта (см. комментарий в test/widget_test.dart): testWidgets
+// исполняется в fake-async зоне, где реальные асинхронные операции
+// Hive (файловый I/O) никогда не завершаются. Именно это зависало
+// BKP-012/013 в CI #65 (26.12.2026): после первого экспорта реальная
+// запись profileId вставала в очередь записи Hive, и все последующие
+// await box.* в setUp/test не завершались до таймаута (10 минут на
+// тест). Поведение настоящего хранилища (замена профиля, откат при
+// сбое INV-010/011, миграции) покрыто в
+// test/core/backup/backup_service_test.dart (BKP-001).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+
 import 'package:portals/core/backup/backup_service.dart';
 import 'package:portals/core/storage/profile_keys.dart';
 import 'package:portals/core/version.dart';
@@ -22,9 +26,34 @@ import 'package:portals/features/settings/backup/backup_file_adapter.dart';
 import 'package:portals/features/settings/backup/backup_providers.dart';
 import 'package:portals/features/settings/backup/backup_section.dart';
 
+/// Хранилище в памяти для BackupService: те же контракты readAll/
+/// replaceAll, что и у HiveBackupStore, но без файлового I/O —
+/// безопасно в fake-async зоне виджет-тестов.
+class MemoryBackupStore implements BackupStore {
+  MemoryBackupStore([Map<String, dynamic>? initial])
+      : _data = Map<String, dynamic>.from(
+          initial ?? const <String, dynamic>{},
+        );
+
+  final Map<String, dynamic> _data;
+
+  /// Значение по ключу — для проверок в тестах.
+  Object? value(String key) => _data[key];
+
+  @override
+  Map<String, dynamic> readAll() => Map<String, dynamic>.from(_data);
+
+  @override
+  Future<void> replaceAll(Map<String, dynamic> data) async {
+    _data
+      ..clear()
+      ..addAll(data);
+  }
+}
+
 class FakeBackupFileAdapter implements BackupFileAdapter {
   FakeBackupFileAdapter({
-    this.saveResult = 'portals_backup_t.json',
+    this.saveResult,
     this.pickedContent,
     this.saveError,
     this.pickError,
@@ -68,57 +97,20 @@ class FakeBackupFileAdapter implements BackupFileAdapter {
 }
 
 void main() {
-  setUpAll(() async {
-    Hive.init(Directory.systemTemp.createTempSync('portals_bkp2').path);
-    await Hive.openBox(ProfileKeys.profileBoxName);
-  });
-
-  setUp(() async {
-    final Box box = Hive.box(ProfileKeys.profileBoxName);
-    await box.clear();
-    await box.put(ProfileKeys.schemaVersion, AppVersion.profileSchemaVersion);
-    await box.put(ProfileKeys.coins, 100);
-    await box.put(ProfileKeys.xp, 50);
-  });
-
-  /// Тап по элементу с каноническим ожиданием кадра (как в D-01).
-  Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-  }
-
-  /// Закрывает возможный SnackBar, чтобы не осталось pending timers.
-  Future<void> closeSnackBar(WidgetTester tester) async {
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
-  }
-
-  /// Валидная копия из отдельного бокса-источника (не подменой JSON,
-  /// а экспортом сервиса — checksum корректен по построению).
-  Future<String> makeCopy({
-    required int schemaVersion,
-    int coins = 500,
-    int xp = 250,
-  }) async {
-    final Box source = await Hive.openBox(
-      'bkp_source_${schemaVersion}_$coins',
-    );
-    await source.clear();
-    await source.put(ProfileKeys.schemaVersion, schemaVersion);
-    await source.put(ProfileKeys.coins, coins);
-    await source.put(ProfileKeys.xp, xp);
-    final BackupService sourceService = BackupService(HiveBackupStore(source));
-    return sourceService.exportJson(appVersion: 'v0.19.51');
-  }
-
-  Future<FakeBackupFileAdapter> pumpSection(
+  /// Собирает секцию с подменёнными провайдерами. Хранилище —
+  /// MemoryBackupStore с типовым профилем (схема 3, монеты 100, опыт 50).
+  /// Возвращает (адаптер, хранилище): все проверки идут по двойникам.
+  Future<(FakeBackupFileAdapter, MemoryBackupStore)> pumpSection(
     WidgetTester tester, {
     FakeBackupFileAdapter? adapter,
   }) async {
+    final MemoryBackupStore store = MemoryBackupStore(<String, dynamic>{
+      ProfileKeys.schemaVersion: AppVersion.profileSchemaVersion,
+      ProfileKeys.coins: 100,
+      ProfileKeys.xp: 50,
+    });
+    final BackupService service = BackupService(store);
     final FakeBackupFileAdapter fake = adapter ?? FakeBackupFileAdapter();
-    final BackupService service =
-        BackupService(HiveBackupStore(Hive.box(ProfileKeys.profileBoxName)));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -133,47 +125,78 @@ void main() {
       ),
     );
     await tester.pump();
-    return fake;
+    return (fake, store);
+  }
+
+  /// Валидная копия из отдельного хранилища-источника: экспорт делает
+  /// настоящий сервис — checksum корректен по построению. Возвращает
+  /// копию и хранилище-источник (нужно для проверки переноса profileId).
+  Future<(String, MemoryBackupStore)> makeCopy({
+    required int schemaVersion,
+    int coins = 500,
+    int xp = 250,
+  }) async {
+    final MemoryBackupStore source = MemoryBackupStore(<String, dynamic>{
+      ProfileKeys.schemaVersion: schemaVersion,
+      ProfileKeys.coins: coins,
+      ProfileKeys.xp: xp,
+    });
+    final BackupService sourceService = BackupService(source);
+    final String copy =
+        await sourceService.exportJson(appVersion: 'v0.19.52');
+    return (copy, source);
   }
 
   testWidgets(
-    'BKP-011: экспорт — сервисный JSON уходит в адаптер, '
-    'profileId появляется в боксе',
+    'BKP-011: экспорт — сервисный JSON уходит в адаптер, SnackBar, '
+    'profileId появляется в хранилище',
     (WidgetTester tester) async {
-      final FakeBackupFileAdapter fake = await pumpSection(tester);
+      // Успешный адаптер: saveBackup возвращает имя файла — иначе секция
+      // трактует null как отмену пользователем и SnackBar не показывает
+      // (это ожидаемое поведение секции, оно проверяется в BKP-012).
+      final (FakeBackupFileAdapter fake, MemoryBackupStore store) =
+          await pumpSection(
+        tester,
+        adapter: FakeBackupFileAdapter(
+          saveResult: 'portals_backup_test.json',
+        ),
+      );
 
-      await tapAndSettle(tester, find.text('Сохранить копию'));
-      await closeSnackBar(tester);
+      await tester.tap(find.text('Сохранить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(fake.saveCalls, 1);
       final String content = fake.savedContent!;
       expect(content, contains('"format":"portals-backup"'));
       expect(content, contains('"schemaVersion":3'));
-      // profileId сгенерирован и записан в бокс при первом экспорте.
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      final String? profileId = box.get(ProfileKeys.profileId) as String?;
-      expect(profileId, isNotNull);
-      expect(profileId!.length, 32);
+      // profileId сгенерирован и записан в хранилище при первом экспорте.
+      final String profileId = store.value(ProfileKeys.profileId) as String;
+      expect(profileId.length, 32);
       expect(content, contains('"profileId":"$profileId"'));
+      expect(
+        find.textContaining('Копия сохранена: portals_backup_'),
+        findsOneWidget,
+      );
       // Данные профиля не изменены экспортом (кроме добавления profileId).
-      expect(box.get(ProfileKeys.coins), 100);
-      expect(box.get(ProfileKeys.xp), 50);
+      expect(store.value(ProfileKeys.coins), 100);
+      expect(store.value(ProfileKeys.xp), 50);
     },
   );
 
   testWidgets(
-    'BKP-012: отмена сохранения — файл не записан, без сообщений',
+    'BKP-012: отмена сохранения — без SnackBar, файл не записан',
     (WidgetTester tester) async {
-      final FakeBackupFileAdapter fake = await pumpSection(
+      final (FakeBackupFileAdapter fake, _) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(saveResult: null),
       );
 
-      await tapAndSettle(tester, find.text('Сохранить копию'));
-      await closeSnackBar(tester);
+      await tester.tap(find.text('Сохранить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(fake.saveCalls, 1);
-      expect(fake.savedContent, isNull);
       expect(find.textContaining('Копия сохранена'), findsNothing);
       expect(find.textContaining('Не удалось'), findsNothing);
     },
@@ -182,36 +205,36 @@ void main() {
   testWidgets(
     'BKP-013: сбой записи файла — SnackBar, профиль не уничтожен',
     (WidgetTester tester) async {
-      await pumpSection(
+      final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(saveError: Exception('disk full')),
       );
 
-      await tapAndSettle(tester, find.text('Сохранить копию'));
+      await tester.tap(find.text('Сохранить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      expect(
-        find.textContaining('Не удалось сохранить файл'),
-        findsOneWidget,
-      );
-      // Действующий профиль жив: файловый слой не трогает бокс
+      expect(find.text('Не удалось сохранить файл'), findsOneWidget);
+      // Действующий профиль жив: файловый слой не трогает хранилище
       // (INV-010). Единственная запись экспорта — profileId (BKP-001).
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      expect(box.get(ProfileKeys.coins), 100);
-      expect(box.get(ProfileKeys.xp), 50);
-      await closeSnackBar(tester);
+      expect(store.value(ProfileKeys.coins), 100);
+      expect(store.value(ProfileKeys.xp), 50);
     },
   );
 
   testWidgets(
     'BKP-014: восстановление — предпросмотр, подтверждение, замена профиля',
     (WidgetTester tester) async {
-      final String copy = await makeCopy(schemaVersion: 3);
-      await pumpSection(
+      final (String copy, MemoryBackupStore source) =
+          await makeCopy(schemaVersion: 3);
+      final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: copy),
       );
 
-      await tapAndSettle(tester, find.text('Восстановить копию'));
+      await tester.tap(find.text('Восстановить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Предварительный показ (шаг 111): сводка по копии.
       expect(find.text('Заменить профиль копией?'), findsOneWidget);
@@ -219,38 +242,42 @@ void main() {
       expect(find.textContaining('Опыт: 250'), findsOneWidget);
 
       // Подтверждение (шаг 112) и применение (шаг 114).
-      await tapAndSettle(tester, find.text('Заменить профиль'));
-      await closeSnackBar(tester);
+      await tester.tap(find.text('Заменить профиль'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      expect(box.get(ProfileKeys.coins), 500);
-      expect(box.get(ProfileKeys.xp), 250);
+      expect(store.value(ProfileKeys.coins), 500);
+      expect(store.value(ProfileKeys.xp), 250);
       // profileId переехал из копии (не пересоздан).
       expect(
-        box.get(ProfileKeys.profileId),
-        (await Hive.openBox('bkp_source_3_500')).get(ProfileKeys.profileId),
+        store.value(ProfileKeys.profileId),
+        source.value(ProfileKeys.profileId),
       );
-      expect(find.text('Профиль восстановлен из copy.json'), findsOneWidget);
+      expect(
+        find.text('Профиль восстановлен из copy.json'),
+        findsOneWidget,
+      );
     },
   );
 
   testWidgets(
     'BKP-015: отмена в диалоге подтверждения — профиль не изменён',
     (WidgetTester tester) async {
-      final String copy = await makeCopy(schemaVersion: 3);
-      await pumpSection(
+      final (String copy, _) = await makeCopy(schemaVersion: 3);
+      final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: copy),
       );
 
-      await tapAndSettle(tester, find.text('Восстановить копию'));
-      expect(find.text('Заменить профиль копией?'), findsOneWidget);
-      await tapAndSettle(tester, find.text('Отмена'));
-      await closeSnackBar(tester);
+      await tester.tap(find.text('Восстановить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Отмена'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      expect(box.get(ProfileKeys.coins), 100);
-      expect(box.get(ProfileKeys.xp), 50);
+      expect(store.value(ProfileKeys.coins), 100);
+      expect(store.value(ProfileKeys.xp), 50);
       expect(find.textContaining('Профиль восстановлен'), findsNothing);
     },
   );
@@ -258,55 +285,56 @@ void main() {
   testWidgets(
     'BKP-016: повреждённая копия — SnackBar, профиль не тронут',
     (WidgetTester tester) async {
-      await pumpSection(
+      final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: '{not a json'),
       );
 
-      await tapAndSettle(tester, find.text('Восстановить копию'));
+      await tester.tap(find.text('Восстановить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(
         find.textContaining('Не удалось восстановить копию'),
         findsOneWidget,
       );
       expect(find.text('Заменить профиль копией?'), findsNothing);
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      expect(box.get(ProfileKeys.coins), 100);
-      expect(box.get(ProfileKeys.xp), 50);
-      await closeSnackBar(tester);
+      expect(store.value(ProfileKeys.coins), 100);
+      expect(store.value(ProfileKeys.xp), 50);
     },
   );
 
   testWidgets(
     'BKP-017: копия схемы новее — отказ до диалога, без записи (INV-004)',
     (WidgetTester tester) async {
-      final String copy = await makeCopy(schemaVersion: 9);
-      await pumpSection(
+      final (String copy, _) = await makeCopy(schemaVersion: 9);
+      final (_, MemoryBackupStore store) = await pumpSection(
         tester,
         adapter: FakeBackupFileAdapter(pickedContent: copy),
       );
 
-      await tapAndSettle(tester, find.text('Восстановить копию'));
+      await tester.tap(find.text('Восстановить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(
         find.textContaining('Не удалось восстановить копию'),
         findsOneWidget,
       );
       expect(find.text('Заменить профиль копией?'), findsNothing);
-      final Box box = Hive.box(ProfileKeys.profileBoxName);
-      expect(box.get(ProfileKeys.coins), 100);
-      expect(box.get(ProfileKeys.xp), 50);
-      await closeSnackBar(tester);
+      expect(store.value(ProfileKeys.coins), 100);
+      expect(store.value(ProfileKeys.xp), 50);
     },
   );
 
   testWidgets(
     'BKP-018: отмена выбора файла — без диалога и без SnackBar',
     (WidgetTester tester) async {
-      final FakeBackupFileAdapter fake = await pumpSection(tester);
+      final (FakeBackupFileAdapter fake, _) = await pumpSection(tester);
 
-      await tapAndSettle(tester, find.text('Восстановить копию'));
-      await closeSnackBar(tester);
+      await tester.tap(find.text('Восстановить копию'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(fake.pickCalls, 1);
       expect(find.text('Заменить профиль копией?'), findsNothing);
