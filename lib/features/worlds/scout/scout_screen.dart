@@ -12,7 +12,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/content/village_content_provider.dart';
 import '../../../data/words_village.dart';
-import '../../../data/words_village.dart';
 import '../../statistics/learning_attempt_history.dart';
 import '../village/session_outcome.dart';
 import '../village/session_result_screen.dart';
@@ -159,7 +158,8 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
 
   Future<void> _finish() async {
     final ProfileStore store = ref.read(profileStoreProvider);
-    final bool allPassed = _correct == _rounds.length && _rounds.isNotEmpty;
+    final bool allPassed =
+        _correct == (_rounds?.length ?? 0) && (_rounds?.isNotEmpty ?? false);
     final int earnedCoins = _correct * 10 + (allPassed ? 20 : 0);
     final int earnedXp = _correct * 5;
     final int score = _correct * 100;
@@ -207,7 +207,7 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
             score: score,
             previousBest: store.trainingBestFor('scout', 0),
             correctCount: _correct,
-            totalCount: _rounds.length,
+            totalCount: _rounds?.length ?? 0,
             bestCombo: 0,
             coins: earnedCoins,
             xp: earnedXp,
@@ -239,9 +239,9 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
     final List<TrainingRound>? prepared = _rounds;
     // Контент ещё грузится: индикатор без слов.
     if (prepared == null) {
-      return const Scaffold(
-        appBar: AppBar(title: Text('Разведка'), centerTitle: true),
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Разведка'), centerTitle: true),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
     // Пустой список раундов — нечего повторять: экран отдыха.

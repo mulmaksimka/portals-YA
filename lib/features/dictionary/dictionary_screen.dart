@@ -128,9 +128,9 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
         ref.watch(villageContentProvider).valueOrNull;
     if (content == null) {
       // Контент ещё грузится: индикатор без слов.
-      return const Scaffold(
-        appBar: AppBar(title: Text('Словарь'), centerTitle: true),
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Словарь'), centerTitle: true),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
     final ProfileStore store = ref.watch(profileStoreProvider);
@@ -169,7 +169,9 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
                 },
               ),
             ),
-            Expanded(child: _sectionContent(store, textTheme, groups, favorites, repeats)),
+            Expanded(child: _sectionContent(
+                store, textTheme, groups, favorites, repeats,
+                content.topicsOrder)),
           ],
         ),
       ),
@@ -182,12 +184,13 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     Map<String, List<SprintWord>> groups,
     List<SprintWord> favorites,
     List<SprintWord> repeats,
+    List<String> topicsOrder,
   ) {
     if (_section == 0) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          for (final String topic in content.topicsOrder) ...[
+          for (final String topic in topicsOrder) ...[
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 4),
               child: Row(
