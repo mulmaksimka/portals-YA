@@ -84,7 +84,7 @@ void main() {
     );
     expect(rounds.length, 10);
 
-    final AnswerChecker checker = const AnswerChecker(AnswerNormalizer());
+    const AnswerChecker checker = AnswerChecker(AnswerNormalizer());
     int correct = 0;
     for (int i = 0; i < rounds.length; i++) {
       final TrainingRound round = rounds[i];
@@ -222,7 +222,7 @@ void main() {
     final VillageContent content = await loadVillageContent();
     final SprintWord word = content.levels[0].allWords.first;
 
-    final AnswerChecker checker = const AnswerChecker(AnswerNormalizer());
+    const AnswerChecker checker = AnswerChecker(AnswerNormalizer());
 
     expect(
       checker.check(
