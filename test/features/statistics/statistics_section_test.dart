@@ -26,7 +26,8 @@ Future<void> pumpSection(
       child: MaterialApp(
         home: Scaffold(
           body: SafeArea(
-            child: ListView(children: <Widget>[StatisticsSection()]),
+            // ListView в актуальном Flutter не const — const ставим на литерал списка.
+            child: ListView(children: const <Widget>[StatisticsSection()]),
           ),
         ),
       ),
