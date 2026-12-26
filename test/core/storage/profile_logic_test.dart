@@ -454,14 +454,14 @@ void main() {
       expect(store.repeats, <String>['2:dog']);
       expect(store.scoutStats.keys, <String>['1:dog']);
 
-      // Пул разведки и ответ — те же wordId: слово со наступившим
-      // сроком и слово без статистики — оба долга.
+      // Пул разведки и ответ — те же wordId: оба — долги. Сначала
+      // слова со наступившим сроком, потом слова без статистики.
       expect(
         store.scoutDueWords(
           pool: const <String>['1:cat', '1:dog'],
           now: day,
         ),
-        <String>['1:cat', '1:dog'],
+        <String>['1:dog', '1:cat'],
       );
 
       // Свежий ответ не входит в due.
