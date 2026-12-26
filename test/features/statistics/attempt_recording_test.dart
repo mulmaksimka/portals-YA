@@ -45,7 +45,7 @@ Future<void> _pumpWordEater(
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides + <Override>[
-        villageContentProvider.overrideWith((ref) => loadVillageContent()),
+        villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -61,12 +61,14 @@ Future<void> _pumpWordEater(
   await tester.pump();
 }
 
+late final VillageContent villageContent;
 late final List<VillageLevelWords> villageLevels;
 
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    villageLevels = (await loadVillageContent()).levels;
+    villageContent = await loadVillageContent();
+    villageLevels = villageContent.levels;
   });
 
   TrainingRound round0() => buildTrainingRounds(

@@ -25,6 +25,7 @@ import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/data/content/content_repository.dart';
 import 'package:portals/features/worlds/world_info.dart';
 
+late final VillageContent villageContent;
 late final List<VillageLevelWords> villageLevels;
 
 class _FakeSoundService extends SoundService {
@@ -61,7 +62,7 @@ Future<void> _pumpTraining(
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides + <Override>[
-        villageContentProvider.overrideWith((ref) => loadVillageContent()),
+        villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       ],
       child: MaterialApp(
         home: ErrorReviewTrainingScreen(
@@ -79,7 +80,8 @@ Future<void> _pumpTraining(
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    villageLevels = (await loadVillageContent()).levels;
+    villageContent = await loadVillageContent();
+    villageLevels = villageContent.levels;
   });
 
   testWidgets(

@@ -544,6 +544,7 @@ class FakeProfileStore implements ProfileStore {
   }
 }
 
+late final VillageContent villageContent;
 late final List<VillageLevelWords> villageLevels;
 
 void main() {
@@ -554,7 +555,8 @@ void main() {
     await Hive.openBox('profile');
     // Реальный контент Деревни из assets/data — единственный источник истины.
     TestWidgetsFlutterBinding.ensureInitialized();
-    villageLevels = (await loadVillageContent()).levels;
+    villageContent = await loadVillageContent();
+    villageLevels = villageContent.levels;
   });
 
   test('ProfileStore сохраняет и сбрасывает результат теста уровня', () async {
@@ -751,7 +753,7 @@ void main() {
         ProviderScope(
           overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith((ref) => loadVillageContent()),
+            villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
           child: const PortalsApp(),
         ),
@@ -793,7 +795,7 @@ void main() {
         ProviderScope(
           overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith((ref) => loadVillageContent()),
+            villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
           child: const PortalsApp(),
         ),
@@ -837,7 +839,7 @@ void main() {
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWith((ref) => loadVillageContent()),
+villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
           ],
           child: const PortalsApp(),
         ),
@@ -1209,7 +1211,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith((ref) => loadVillageContent()),
+            villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
         child: MaterialApp(
           home: VillageLevelScreen(world: worlds.first),
@@ -1518,7 +1520,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith((ref) => loadVillageContent()),
+          villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
         child: const MaterialApp(home: HomeShell()),
       ),
@@ -1674,7 +1676,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith((ref) => loadVillageContent()),
+            villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
           ],
           child: MaterialApp(
             home: RepeatGameScreen(world: worlds.first, random: Random(7)),
@@ -1703,7 +1705,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith((ref) => loadVillageContent()),
+          villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
         child: MaterialApp(home: ScoutScreen(world: worlds.first)),
       ),
@@ -1825,7 +1827,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-villageContentProvider.overrideWith((ref) => loadVillageContent()),
+villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
           ],
           child: const MaterialApp(home: WorldMapScreen()),
         ),
@@ -1905,7 +1907,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
       ProviderScope(
         overrides: [
           profileStoreProvider.overrideWithValue(fake),
-          villageContentProvider.overrideWith((ref) => loadVillageContent()),
+          villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
         ],
         child: MaterialApp(home: BossScreen(world: worlds.first)),
       ),
@@ -2028,7 +2030,7 @@ villageContentProvider.overrideWith((ref) => loadVillageContent()),
         ProviderScope(
           overrides: [
             profileStoreProvider.overrideWithValue(fake),
-            villageContentProvider.overrideWith((ref) => loadVillageContent()),
+            villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
           ],
           child: const MaterialApp(home: WorldMapScreen()),
         ),
