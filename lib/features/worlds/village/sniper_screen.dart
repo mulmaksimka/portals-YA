@@ -111,14 +111,20 @@ class _SniperScreenState extends ConsumerState<SniperScreen>
     final int speedBonus =
         (40 * (1 - min(1.0, _clock.elapsedMilliseconds / _roundMs))).round();
 
+    final bool isCorrect = isTrainingChoiceCorrect(
+      options: round.options,
+      correctIndex: round.correctIndex,
+      selectedIndex: index,
+    );
+
     _logs.add(RoundLog(
       en: round.word.en,
       ru: round.word.ru,
       isNew: false,
-      correct: index == round.correctIndex,
+      correct: isCorrect,
     ));
 
-    if (index == round.correctIndex) {
+    if (isCorrect) {
       _combo += 1;
       _bestCombo = max(_bestCombo, _combo);
       _correctCount += 1;

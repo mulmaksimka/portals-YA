@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/learning/answer_checker.dart';
 import '../../../data/words_village.dart';
 
 /// Сборка вариантов ответа: правильный перевод плюс уникальные
@@ -27,6 +28,30 @@ List<String> _buildOptions({
       : distractors.sublist(0, needed);
   final List<String> options = <String>[correct, ...limited]..shuffle(rnd);
   return options;
+}
+
+/// Проверка выбранного варианта через единый проверяющий модуль
+/// ответа (INC-050). Принятый ответ — текст правильного варианта.
+///
+/// Ранее каждый экран сравнивал индексы (`index == correctIndex`).
+/// Текстовое сравнение через AnswerChecker эквивалентно ему:
+/// сборщики вариантов (_buildOptions) исключают дубликаты через
+/// Set, поэтому «нормализуемо совпасть» могут только строково
+/// одинаковые варианты. Подсветка правильного ответа на экранах
+/// по-прежнему рисуется по correctIndex и не зависит от проверки.
+bool isTrainingChoiceCorrect({
+  required List<String> options,
+  required int correctIndex,
+  required int selectedIndex,
+}) {
+  final AnswerCheckResult result = const AnswerChecker(
+    AnswerNormalizer(),
+  ).check(
+    answer: options[selectedIndex],
+    acceptedAnswers: <String>[options[correctIndex]],
+  );
+
+  return result.isCorrect;
 }
 
 /// Раунд тренировки: слово и варианты перевода.

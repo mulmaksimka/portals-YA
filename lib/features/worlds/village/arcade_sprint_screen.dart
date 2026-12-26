@@ -190,7 +190,11 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
     if (_answered || _isFinished) return;
 
     final _Round round = _rounds[_roundIndex];
-    final bool isCorrect = index == round.correctIndex;
+    final bool isCorrect = isTrainingChoiceCorrect(
+      options: round.options,
+      correctIndex: round.correctIndex,
+      selectedIndex: index,
+    );
 
     if (isCorrect) {
       // Бонус за скорость: чем раньше ответ, тем он больше (до 10 очков).
@@ -475,7 +479,11 @@ class _ArcadeSprintScreenState extends ConsumerState<ArcadeSprintScreen> {
                       )
                     : _WordCard(
                         word: round.word,
-                        answeredCorrectly: _chosenIndex == round.correctIndex,
+                        answeredCorrectly: isTrainingChoiceCorrect(
+                          options: round.options,
+                          correctIndex: round.correctIndex,
+                          selectedIndex: _chosenIndex,
+                        ),
                       ),
               ),
             ),

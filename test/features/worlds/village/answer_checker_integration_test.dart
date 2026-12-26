@@ -1,0 +1,87 @@
+// Интеграция INC-050 (FX-003, этап 1): проверка выбора варианта
+// через единый модуль AnswerChecker вместо сравнения индексов на
+// экранах.
+//
+// Регрессионный контракт: при уникальных вариантах (гарантия
+// _buildOptions) текстовая проверка AnswerChecker эквивалентна
+// `selectedIndex == correctIndex`. Эквивалентность проверяется на
+// всех трёх сборщиках раундов: любой вариант, кроме правильного,
+// не проходит проверку, правильный — проходит. Подсветка ответа на
+// экранах по-прежнему рисуется по correctIndex и не зависит от
+// проверки.
+
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:portals/data/words_village.dart';
+import 'package:portals/features/worlds/village/training_data.dart';
+
+void main() {
+  void checkEquivalence(List<TrainingRound> rounds) {
+    expect(rounds, isNotEmpty);
+
+    for (final TrainingRound round in rounds) {
+      for (int i = 0; i < round.options.length; i++) {
+        final bool expected = i == round.correctIndex;
+        final bool actual = isTrainingChoiceCorrect(
+          options: round.options,
+          correctIndex: round.correctIndex,
+          selectedIndex: i,
+        );
+
+        expect(
+          actual,
+          expected,
+          reason: 'Раунд ${round.word.en}: вариант '
+                  '"${round.options[i]}" должен ${expected ? "пройти" : "не пройти"} '
+                  'проверку через AnswerChecker',
+        );
+      }
+    }
+  }
+
+  group('isTrainingChoiceCorrect', () {
+    test('эквивалентна correctIndex на buildTrainingRounds', () {
+      checkEquivalence(
+        buildTrainingRounds(
+          level: 1,
+          count: 12,
+          optionCount: 4,
+          random: Random(7),
+        ),
+      );
+      checkEquivalence(
+        buildTrainingRounds(
+          level: 3,
+          count: 12,
+          optionCount: 4,
+          random: Random(11),
+        ),
+      );
+    });
+
+    test('эквивалентна correctIndex на buildMixedRounds', () {
+      checkEquivalence(
+        buildMixedRounds(count: 12, optionCount: 4, random: Random(13)),
+      );
+    });
+
+    test('эквивалентна correctIndex на buildScoutRounds', () {
+      final List<SprintWord> pool = <SprintWord>[
+        for (final VillageLevelWords level in villageLevels) ...level.allWords,
+      ];
+      final List<String> dueWords = <String>[
+        for (final SprintWord word in pool.take(8)) word.en,
+      ];
+
+      checkEquivalence(
+        buildScoutRounds(
+          dueWords: dueWords,
+          optionPool: pool,
+          optionCount: 4,
+          random: Random(17),
+        ),
+      );
+    });
+  });
+}

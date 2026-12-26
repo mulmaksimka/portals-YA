@@ -93,7 +93,11 @@ class _ScoutScreenState extends ConsumerState<ScoutScreen> {
   Future<void> _onSelect(int index) async {
     if (_answered || _isFinished) return;
     final TrainingRound round = _rounds[_roundIndex];
-    final bool isCorrect = index == round.correctIndex;
+    final bool isCorrect = isTrainingChoiceCorrect(
+      options: round.options,
+      correctIndex: round.correctIndex,
+      selectedIndex: index,
+    );
 
     _logs.add(RoundLog(
       en: round.word.en,
