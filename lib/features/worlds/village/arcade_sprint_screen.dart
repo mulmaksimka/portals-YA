@@ -14,6 +14,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/soft_route.dart';
 import '../../../data/words_village.dart';
 import '../world_info.dart';
+import 'training_data.dart';
 import 'session_outcome.dart';
 import 'session_result_screen.dart';
 

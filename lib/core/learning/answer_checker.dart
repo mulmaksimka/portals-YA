@@ -7,6 +7,11 @@
 
 import 'answer_normalizer.dart';
 
+// Потребители AnswerChecker неизбежно создают AnswerNormalizer —
+// без экспорта импорт файла разбивался на два рядом (ловушка
+// шага 79 с HiveProfileStore).
+export 'answer_normalizer.dart';
+
 class AnswerCheckResult {
   const AnswerCheckResult({
     required this.isCorrect,
