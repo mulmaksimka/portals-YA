@@ -23,7 +23,8 @@ import 'diagnostic_log.dart';
 /// ErrorWidget.builder. Возвращает прежний FlutterError.onError вызывающему
 /// код не требуется: он сохранён в замыкании.
 void installErrorSurface(DiagnosticLog log) {
-  final FlutterErrorHandler? originalFlutterError = FlutterError.onError;
+  final void Function(FlutterErrorDetails)? originalFlutterError =
+      FlutterError.onError;
   FlutterError.onError = (FlutterErrorDetails details) {
     final String summary = details.exceptionAsString();
     final String stack = details.stack?.toString() ?? '';
@@ -37,7 +38,7 @@ void installErrorSurface(DiagnosticLog log) {
   ErrorWidget.builder = (FlutterErrorDetails details) =>
       ErrorSurface(details: details);
 
-  final ErrorCallback? originalPlatformError =
+  final bool Function(Object, StackTrace)? originalPlatformError =
       PlatformDispatcher.instance.onError;
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
     unawaited(recordDiagnostic(
