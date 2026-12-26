@@ -10,6 +10,7 @@ import 'package:hive/hive.dart';
 import 'package:portals/core/backup/backup_service.dart';
 import 'package:portals/core/game/game_failure.dart';
 import 'package:portals/core/storage/profile_keys.dart';
+import 'package:portals/core/storage/profile_migrations.dart';
 
 void main() {
   late Directory tempDir;
@@ -246,8 +247,9 @@ void main() {
         await service(target).restoreFromJson(json);
     expect(metadata.schemaVersion, 2);
 
-    // Миграция применила новую версию схемы и данные сохранила.
-    expect(target.get(ProfileKeys.schemaVersion), 3);
+    // Миграция применила актуальную версию схемы (2 → 3 → 4, A3-06)
+    // и данные сохранила.
+    expect(target.get(ProfileKeys.schemaVersion), kProfileSchemaVersion);
     expect(target.get(ProfileKeys.coins), 500);
     expect(target.get('streakLastDayUtcBackup'), 20468);
   });
