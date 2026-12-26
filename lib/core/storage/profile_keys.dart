@@ -139,6 +139,13 @@ abstract final class ProfileKeys {
   /// отсутствие ключа = пустая история (легитимное начальное состояние).
   /// Формат и лимиты — docs/storage/STORAGE_SCHEMA.md (дополнение шага 84).
   static const String learningAttemptHistory = 'learningAttemptHistory';
+
+  /// Последняя записанная ошибка приложения (INC-058 «Чёрный ящик»).
+  /// Map<String, String> {time, summary, stack}; отсутствует — записей нет.
+  /// Пишется глобальным перехватчиком installErrorSurface до runApp;
+  /// просмотр и очистка — «Настройки → Диагностика». Расширение схемы
+  /// без миграций: ключ в старых профилях отсутствует — это «записей нет».
+  static const String diagnosticsLastError = 'diagnosticsLastError';
 }
 
 /// Ошибка операции с профилем.
