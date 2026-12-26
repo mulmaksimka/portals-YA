@@ -43,7 +43,7 @@ abstract interface class BackupStore {
   /// Полный снапшот текущих записей.
   Map<String, dynamic> readAll();
 
-  /// Полная замена набора записей. Если запись бросает — операция
+  /// Полная замена набора записей. Если [writer] бросает — операция
   /// не считается завершённой (вызывающий код восстанавливает прежний
   /// снапшот).
   Future<void> replaceAll(Map<String, dynamic> data);
@@ -133,6 +133,7 @@ class BackupService {
   /// profileId — единственная запись при экспорте.
   Future<String> exportJson({required String appVersion}) async {
     final Map<String, dynamic> snapshot = _store.readAll();
+    _rejectCorrupt(snapshot);
 
     if (snapshot[ProfileKeys.schemaVersion] is! int) {
       // Порченная версия схемы — копию такого профиля не создаём:
@@ -199,7 +200,7 @@ class BackupService {
     final Map<String, dynamic> backup = _parseAndValidate(backupJson);
     final BackupMetadata metadata = _metadata(backup);
     final Map<String, dynamic> data =
-        Map<String, dynamic>.from(backup['data']);
+        Map<String, dynamic>.from(backup['data'] as Map);
 
     final Object? storedVersionRaw =
         _store.readAll()[ProfileKeys.schemaVersion];
@@ -231,8 +232,8 @@ class BackupService {
       } on Object {
         // Повторный сбой при откате не глотаем молча: наружу идёт
         // исходная ошибка записи, действующий профиль мог быть
-        // частично заменён (INV-010; хранение полной копии в памяти
-        // не даёт гарантий против завершения процесса).
+        // частично заменён (INV-010; хранение full-copy в памяти
+        // не даёт гарантий против процесса-убийства).
       }
       throw GameFailure(
         type: GameFailureType.storageWrite,
@@ -377,6 +378,13 @@ class BackupService {
       createdAt: DateTime.parse(backup['createdAt'] as String),
       profileId: backup['profileId'] as String,
     );
+  }
+
+  /// Профиль без профиля-идентификатора — валиден для MVP: копия без
+  /// profileId невозможна (экспорт всегда пишет идентификатор).
+  void _rejectCorrupt(Map<String, dynamic> snapshot) {
+    // Заготовка для будущих проверок при экспорте; сейчас достаточно
+    // проверки schemaVersion в exportJson.
   }
 
   static bool _isValidProfileId(String value) {

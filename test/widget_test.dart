@@ -80,6 +80,10 @@ class FakeProfileStore implements ProfileStore {
   @override
   bool soundOn = true;
 
+  /// D-01: имитация сбоя записи награды (для проверки экранной ветки
+  /// SnackBar: прогресс не пишется, повтор безопасен).
+  bool failRewardWrite = false;
+
   @override
   Future<void> setSoundOn(bool value) async {
     soundOn = value;
@@ -486,6 +490,9 @@ class FakeProfileStore implements ProfileStore {
     if (coins < 0) {
       throw ArgumentError.value(coins, 'coins', 'Не может быть отрицательным');
     }
+    if (failRewardWrite) {
+      throw Exception('write fail: reward (fake)');
+    }
     final Set<String> processed =
         decodeRewardRegistry(_raw[ProfileKeys.processedRewardEvents]);
     if (processed.contains(eventId)) {
@@ -522,6 +529,9 @@ class FakeProfileStore implements ProfileStore {
     }
     if (this.xp + xp > _maxRewardTotal || this.coins + coins > _maxRewardTotal) {
       throw ArgumentError.value(xp, 'xp', 'Баланс превысил допустимый максимум');
+    }
+    if (failRewardWrite) {
+      throw Exception('write fail: reward (fake)');
     }
     this.xp += xp;
     this.coins += coins;
@@ -1221,6 +1231,40 @@ void main() {
   );
 
   testWidgets(
+    'Снайпер: сбой начисления награды — SnackBar и без записи прогресса (D-01)',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.failRewardWrite = true;
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Снайпер'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      for (int round = 0; round < 10; round++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tapVisibleSniperTarget(tester, word!.ru);
+        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump();
+      }
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      // Экран показывает сбой начисления вместо экрана результата.
+      expect(
+        find.textContaining('Не удалось начислить награду'),
+        findsOneWidget,
+      );
+      // grant-first: сбой до записи — награда не начислена, рекорд не записан.
+      expect(fake.coins, 0);
+      expect(fake.xp, 0);
+      expect(fake.trainingBestFor('sniper', 1), 0);
+    },
+  );
+
+  testWidgets(
     'Тень страха: верный ответ отгоняет, неверный приближает',
     (WidgetTester tester) async {
       final FakeProfileStore fake = FakeProfileStore(placementDone: true);
@@ -1906,6 +1950,40 @@ void main() {
           fake.inventory.toSet().intersection(<String>{'crown', 'orb', 'sword'});
       expect(legendary, isNotEmpty);
       expect(fake.trainingBestFor('boss', 0), greaterThan(0));
+    },
+  );
+
+  testWidgets(
+    'Босс: сбой начисления награды — SnackBar, отметка недели не пишется (D-01)',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      fake.failRewardWrite = true;
+      await pumpBoss(tester, fake);
+
+      for (int round = 0; round < 12; round++) {
+        if (find.textContaining('Щиты').evaluate().isEmpty) {
+          break;
+        }
+        final SprintWord? word = shownBossWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tester.tap(find.text(word!.ru));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+      }
+
+      expect(
+        find.textContaining('Не удалось начислить награду'),
+        findsOneWidget,
+      );
+      // Лут добавлен до сбоя (текущее поведение: addLootItem до grant).
+      // Награда и отметка недели не записаны: повтор недели вернёт награду
+      // по eventId (идемпотентность D-01).
+      expect(fake.inventory, isNotEmpty);
+      expect(fake.coins, 0);
+      expect(fake.xp, 0);
+      expect(fake.trainingBestFor('boss', 0), 0);
+      expect(fake.isBossReady(now: DateTime.now()), isTrue);
     },
   );
 
