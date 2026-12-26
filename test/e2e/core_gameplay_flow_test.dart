@@ -22,6 +22,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:portals/core/game/game_progress_repository.dart';
+import 'package:portals/core/game/game_progress_snapshot.dart';
 import 'package:portals/core/game/game_session_coordinator.dart';
 import 'package:portals/core/learning/answer_checker.dart';
 import 'package:portals/core/statistics/learning_activity_record.dart';
@@ -48,7 +49,7 @@ void main() {
     repository = GameProgressRepository(HiveProfileStore(box));
     coordinator = GameSessionCoordinator(
       repository: repository,
-      policy: const LessonCompletionPolicy(
+      policy: LessonCompletionPolicy(
         minimumCorrectPercent: 80,
         xpReward: 25,
         coinsReward: 10,
@@ -83,7 +84,7 @@ void main() {
     );
     expect(rounds.length, 10);
 
-    final AnswerChecker checker = AnswerChecker(AnswerNormalizer());
+    final AnswerChecker checker = const AnswerChecker(AnswerNormalizer());
     int correct = 0;
     for (int i = 0; i < rounds.length; i++) {
       final TrainingRound round = rounds[i];
@@ -221,7 +222,7 @@ void main() {
     final VillageContent content = await loadVillageContent();
     final SprintWord word = content.levels[0].allWords.first;
 
-    final AnswerChecker checker = AnswerChecker(AnswerNormalizer());
+    final AnswerChecker checker = const AnswerChecker(AnswerNormalizer());
 
     expect(
       checker.check(
