@@ -76,6 +76,18 @@ class SprintSession {
     required bool correct,
     double timeFraction = 0,
   }) {
+    // Прод-инцидент 26.12.2026 («Invalid argument (correctAnswers): 12»):
+    // сверх-ответ после конца сессии (гонка тапа и тайм-аута) больше не
+    // увеличивает счётчики — correctCount не превысит totalRounds и
+    // запись статистики на экране результата не упадёт. Очки за
+    // сверх-ответ не начисляются.
+    if (correctCount + _wrongCount >= totalRounds) {
+      return SprintRoundOutcome(
+        correct: correct,
+        points: 0,
+        multiplier: 1,
+      );
+    }
     if (!correct) {
       combo = 0;
       _wrongCount += 1;

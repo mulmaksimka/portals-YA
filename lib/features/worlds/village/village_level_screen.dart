@@ -10,6 +10,7 @@ import '../world_info.dart';
 import 'arcade_sprint_screen.dart';
 import 'dialog_quest_screen.dart';
 import 'raid_screen.dart';
+import 'recall_training_screen.dart';
 import 'shadow_screen.dart';
 import 'sniper_screen.dart';
 import 'word_eater_screen.dart';
@@ -80,6 +81,19 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
       ),
     );
     // Прогресс мог измениться — обновляем карту уровня.
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// Письменное воспоминание (п. 223 ТЗ): вписать перевод по памяти.
+  Future<void> _openRecall() async {
+    await Navigator.of(context).push(
+      SoftRoute<void>(
+        builder: (BuildContext context) =>
+            RecallTrainingScreen(world: widget.world, level: _level),
+      ),
+    );
     if (mounted) {
       setState(() {});
     }
@@ -291,6 +305,14 @@ class _VillageLevelScreenState extends ConsumerState<VillageLevelScreen> {
                   ),
                   // Тренировочные механики: доступны всегда, они
                   // закрепляют слова без продвижения по сессиям.
+                  _NodeCard(
+                    icon: Icons.edit_note,
+                    title: 'Вспомни слово',
+                    subtitle: 'Впиши перевод по памяти · 5 слов',
+                    done: false,
+                    locked: false,
+                    onTap: _openRecall,
+                  ),
                   _NodeCard(
                     icon: Icons.gps_fixed,
                     title: 'Снайпер',

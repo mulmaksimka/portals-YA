@@ -20,6 +20,8 @@ import 'package:portals/core/time/streaks.dart';
 import 'package:portals/data/content/content_repository.dart';
 import 'package:portals/data/content/village_content_provider.dart';
 import 'package:portals/features/worlds/village/session_outcome.dart';
+import 'package:portals/core/statistics/learning_activity_record.dart';
+import 'package:portals/features/statistics/learning_activity_history.dart';
 import 'package:portals/features/worlds/village/session_result_screen.dart';
 import 'package:portals/features/worlds/village/sniper_screen.dart';
 import 'package:portals/features/worlds/village/training_widgets.dart';
@@ -660,7 +662,7 @@ void main() {
       // поэтому проверяем наличие арта и версии сборки.
       expect(find.byType(Image), findsWidgets);
       // Версия показывается на заставке — сразу видно, какая сборка стоит.
-      expect(find.text('v0.19.70'), findsOneWidget);
+      expect(find.text('v0.19.71'), findsOneWidget);
 
       // Хореография заставки длится 5.2 секунды, после этого — переход.
       await tester.pump(const Duration(seconds: 5, milliseconds: 400));
@@ -1436,6 +1438,138 @@ villageContentProvider.overrideWith((ref) => Future.value(villageContent)),
       await tester.pump();
       expect(find.text('Правильный ответ: ${word.ru}'), findsNothing);
       expect(shownTrainingWord(), isNotNull);
+    },
+  );
+
+  testWidgets(
+    'Вспомни слово: открытие показывает первое слово и поле ввода',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Вспомни слово'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Слово 1 из 5'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Ответить'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Вспомни слово: верный ответ засчитывается, дальше — новое слово',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Вспомни слово'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      final SprintWord word = shownTrainingWord()!;
+      await tester.enterText(find.byType(TextField), word.ru);
+      await tester.tap(find.text('Ответить'));
+      await tester.pump();
+
+      expect(find.text('Верно!'), findsOneWidget);
+      await tester.tap(find.text('Дальше'));
+      await tester.pump();
+
+      expect(find.text('Слово 2 из 5'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Вспомни слово: неверный ответ показывает правильный перевод',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Вспомни слово'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      final SprintWord word = shownTrainingWord()!;
+      await tester.enterText(find.byType(TextField), 'абракадабра');
+      await tester.tap(find.text('Ответить'));
+      await tester.pump();
+
+      expect(find.text('Правильный ответ: ${word.ru}'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Вспомни слово: полный проход приводит на результат и начисляет награду',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      await pumpVillage(tester, fake);
+
+      await tester.tap(find.text('Вспомни слово'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      for (int round = 0; round < 5; round++) {
+        final SprintWord? word = shownTrainingWord();
+        expect(word, isNotNull, reason: 'раунд ${round + 1}: нет слова');
+        await tester.enterText(find.byType(TextField), word!.ru);
+        await tester.tap(find.text('Ответить'));
+        await tester.pump();
+        if (round < 4) {
+          await tester.tap(find.text('Дальше'));
+          await tester.pump();
+        }
+      }
+      await tester.tap(find.text('Дальше'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('Вспомни слово'), findsOneWidget);
+      expect(fake.coins, greaterThan(0));
+      expect(fake.trainingBestFor('recall', 1), greaterThan(0));
+    },
+  );
+
+  testWidgets(
+    'Экран результата: рассинхрон correctCount > totalCount не ломает запись статистики',
+    (WidgetTester tester) async {
+      final FakeProfileStore fake = FakeProfileStore(placementDone: true);
+      final InMemoryLearningActivityHistory history =
+          InMemoryLearningActivityHistory();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            profileStoreProvider.overrideWithValue(fake),
+            activityHistoryProvider.overrideWithValue(history),
+          ],
+          child: MaterialApp(
+            home: SessionResultScreen(
+              world: worlds.first,
+              outcome: SessionOutcome(
+                level: 1,
+                session: 0,
+                isCheck: false,
+                score: 120,
+                previousBest: 0,
+                correctCount: 12,
+                totalCount: 8,
+                bestCombo: 3,
+                coins: 60,
+                xp: 40,
+                stars: null,
+                rounds: <RoundLog>[],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Сессия завершена'), findsOneWidget);
+      final List<LearningActivityRecord> records = await history.getAll();
+      expect(records, hasLength(1));
+      expect(records.first.correctAnswers, 8);
+      expect(records.first.totalExercises, 8);
     },
   );
 

@@ -82,12 +82,20 @@ class _SessionResultScreenState extends ConsumerState<SessionResultScreen> {
         '${widget.outcome.isCheck ? 'check' : 'session'}:'
         '${widget.outcome.level}:${widget.outcome.session}:'
         '${completedAt.millisecondsSinceEpoch}';
+    // Защита от рассинхрона счётчиков (прод-инцидент 26.12.2026):
+    // если правильных ответов оказалось больше общего числа упражнений,
+    // запись статистики не должна падать — статистика не блокирует
+    // экран результата.
+    final int total = widget.outcome.totalCount;
+    final int correct = widget.outcome.correctCount > total
+        ? total
+        : widget.outcome.correctCount;
     final LearningActivityRecord record = LearningActivityRecord(
       id: id,
       startedAt: completedAt,
       completedAt: completedAt,
-      totalExercises: widget.outcome.totalCount,
-      correctAnswers: widget.outcome.correctCount,
+      totalExercises: total,
+      correctAnswers: correct,
     );
 
     unawaited(

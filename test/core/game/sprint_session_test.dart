@@ -106,6 +106,22 @@ void main() {
       expect(s.earnedCoins, 110);
     });
 
+    test('Сверх-ответ после конца сессии игнорируется (прод-инцидент)', () {
+      final SprintSession s = SprintSession(totalRounds: 3);
+      for (int i = 0; i < 3; i++) {
+        s.answer(correct: true);
+      }
+      final int score = s.score;
+      final int correct = s.correctCount;
+      final SprintRoundOutcome extra = s.answer(correct: true);
+      expect(s.correctCount, correct);
+      expect(s.score, score);
+      expect(extra.points, 0);
+      s.answer(correct: false);
+      expect(s.correctCount, correct);
+      expect(s.finished, isTrue);
+    });
+
     test('finished наступает после всех раундов', () {
       final SprintSession s = SprintSession(totalRounds: 3);
       s.answer(correct: true);
